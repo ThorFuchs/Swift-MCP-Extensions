@@ -34,4 +34,4 @@ TLS peer. Peers that never answer close_notify still fall back to NIOSSL's
 timeout.
 
 Like ``HummingbirdCore/HTTPServerBuilder/mcpHTTP1(configuration:)``, the TLS
-builder adds an ``MCPConnectionWatcher`` to each connection.
+builder watches each connection for the client leaving.

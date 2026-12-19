@@ -28,9 +28,10 @@ public final class MCPTelemetry: Sendable {
         /// A logger for one `debug` line per finished operation. `nil` logs nothing.
         public var logger: Logger?
 
-        /// The `network.transport` attribute: `"pipe"` for stdio, `"tcp"` or `"quic"`
-        /// for HTTP. `nil` leaves it out.
-        public var networkTransport: String?
+        /// The `network.transport` attribute: ``MCPTelemetry/NetworkTransport/pipe`` for stdio,
+        /// ``MCPTelemetry/NetworkTransport/tcp`` or ``MCPTelemetry/NetworkTransport/quic`` for HTTP. `nil` leaves
+        /// it out.
+        public var networkTransport: NetworkTransport?
 
         /// The `network.protocol.name` attribute, such as `"http"`. `nil` leaves it out.
         public var networkProtocolName: String?
@@ -59,7 +60,7 @@ public final class MCPTelemetry: Sendable {
             tracer: (any Tracer)? = nil,
             metricsFactory: (any MetricsFactory)? = nil,
             logger: Logger? = nil,
-            networkTransport: String? = nil,
+            networkTransport: NetworkTransport? = nil,
             networkProtocolName: String? = nil,
             propagatesTraceContext: Bool = true,
             recordsResourceURIs: Bool = false,
@@ -193,6 +194,36 @@ enum Attribute {
     static let statusCode = "rpc.status_code"
     static let networkTransport = "network.transport"
     static let networkProtocolName = "network.protocol.name"
+}
+
+extension MCPTelemetry {
+    /// The value of the OpenTelemetry `network.transport` attribute.
+    ///
+    /// The convention fixes these values; use ``init(rawValue:)`` only for one it adds
+    /// later.
+    public struct NetworkTransport: RawRepresentable, Hashable, Sendable, CustomStringConvertible {
+        /// The attribute's value, such as `"tcp"`.
+        public var rawValue: String
+
+        /// A transport with the given attribute value.
+        ///
+        /// - Parameter rawValue: The value, as the OpenTelemetry convention spells it.
+        public init(rawValue: String) { self.rawValue = rawValue }
+
+        /// TCP, for HTTP/1.1 and HTTP/2.
+        public static let tcp = NetworkTransport(rawValue: "tcp")
+        /// UDP.
+        public static let udp = NetworkTransport(rawValue: "udp")
+        /// A pipe, for stdio servers.
+        public static let pipe = NetworkTransport(rawValue: "pipe")
+        /// A Unix domain socket.
+        public static let unix = NetworkTransport(rawValue: "unix")
+        /// QUIC, for HTTP/3.
+        public static let quic = NetworkTransport(rawValue: "quic")
+
+        /// The attribute's value.
+        public var description: String { rawValue }
+    }
 }
 
 /// Metric names. The `mcp.transport.*` ones are this package's own.

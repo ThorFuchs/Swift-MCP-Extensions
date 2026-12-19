@@ -47,7 +47,7 @@ struct Harness {
     let telemetry: MCPTelemetry
 
     init(configure: (inout MCPTelemetry.Configuration) -> Void = { _ in }) {
-        var configuration = MCPTelemetry.Configuration(networkTransport: "pipe")
+        var configuration = MCPTelemetry.Configuration(networkTransport: .pipe)
         configure(&configuration)
         configuration.tracer = tracer
         configuration.metricsFactory = metrics

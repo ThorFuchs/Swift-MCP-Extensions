@@ -46,6 +46,14 @@ These changes prepare the public API for 1.0; see "Migrating to 0.2.0" below.
 - `MCPHTTPEndpoint.Eras` is now the struct `MCPHTTPEndpoint.ProtocolEras`,
   with the same `.all`, `.statelessOnly` and `.handshakeOnly` values.
 - `SwiftJSONSchemaValidator.Limits` is a struct with the same three presets.
+- `MCPHummingbird`: `MCPConnectionWatcher` and `MCPHummingbirdBridge` are
+  internal. `.mcpHTTP1()` and `.mcpTLS(...)` still install the watcher, and
+  `addMCPEndpoint` covers what the bridge was for.
+- `ToolSchemaValidation.appliesOutputSchema(to:)` is internal;
+  `validateResult(_:)` applies the same rule.
+- `MCPTelemetry.Configuration.networkTransport` takes an
+  `MCPTelemetry.NetworkTransport` (`.tcp`, `.udp`, `.pipe`, `.unix`, `.quic`)
+  instead of a string.
 
 ### Fixed
 
@@ -64,6 +72,8 @@ These changes prepare the public API for 1.0; see "Migrating to 0.2.0" below.
 | `case .endedBeforeReady(let state)` on `MCPServiceLifecycleError` | `error.code == .endedBeforeReady`, then `error.state` |
 | `MCPHTTPEndpoint.Eras` | `MCPHTTPEndpoint.ProtocolEras` |
 | `switch limits { case .balanced: ... }` | `if limits == .balanced { ... }` |
+| `.init(networkTransport: "pipe")` | `.init(networkTransport: .pipe)` |
+| `.http1()` plus `MCPConnectionWatcher()` in `additionalChannelHandlers` | `.mcpHTTP1()` |
 
 ## [0.1.0] - 2026-12-19
 

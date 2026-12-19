@@ -78,7 +78,7 @@ extension RouterMethods {
 }
 
 /// Converts between Hummingbird's and the MCP SDK's request and response types.
-public enum MCPHummingbirdBridge {
+enum MCPHummingbirdBridge {
     /// The MCP request for a Hummingbird request, its body collected up to
     /// `maximumBodyBytes`.
     ///
@@ -87,7 +87,7 @@ public enum MCPHummingbirdBridge {
     ///   - maximumBodyBytes: The largest body accepted.
     /// - Returns: The request, or `nil` when the body is larger than allowed.
     /// - Throws: An error reading the body.
-    public static func request(_ request: Request, maximumBodyBytes: Int) async throws -> MCP.HTTPRequest? {
+    static func request(_ request: Request, maximumBodyBytes: Int) async throws -> MCP.HTTPRequest? {
         let body: ByteBuffer
         do {
             body = try await request.body.collect(upTo: maximumBodyBytes)
@@ -106,7 +106,7 @@ public enum MCPHummingbirdBridge {
     ///   - request: The Hummingbird request.
     ///   - body: The request body.
     /// - Returns: The MCP request.
-    public static func request(_ request: Request, body: Data?) -> MCP.HTTPRequest {
+    static func request(_ request: Request, body: Data?) -> MCP.HTTPRequest {
         let fields = request.headers.map { (name: $0.name.rawName, value: $0.value) }
         return MCP.HTTPRequest(
             method: request.method.rawValue, headerFields: fields, body: body, path: request.uri.path)
@@ -120,7 +120,7 @@ public enum MCPHummingbirdBridge {
     ///   - closeFuture: Completes when the client goes away; a stream body then
     ///     ends at once instead of at its next write.
     /// - Returns: The Hummingbird response.
-    public static func response(_ response: MCP.HTTPResponse, endingWhen closeFuture: EventLoopFuture<Void>? = nil)
+    static func response(_ response: MCP.HTTPResponse, endingWhen closeFuture: EventLoopFuture<Void>? = nil)
         -> Response
     {
         var headers = HTTPFields()

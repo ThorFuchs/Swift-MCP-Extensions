@@ -17,7 +17,7 @@ import MCP
 import MCPObservability
 
 // One per process: it holds the metric handlers and the series limit.
-let telemetry = MCPTelemetry(configuration: .init(networkTransport: "pipe"))
+let telemetry = MCPTelemetry(configuration: .init(networkTransport: .pipe))
 
 let transport = ObservedTransport(wrapping: StdioTransport(), role: .server, telemetry: telemetry)
 try await server.start(transport: transport)
@@ -39,3 +39,4 @@ Payloads, arguments and results are never recorded.
 ### Names
 
 - ``MCPMetricNames``
+- ``MCPTelemetry/NetworkTransport``

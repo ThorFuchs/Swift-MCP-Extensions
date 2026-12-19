@@ -18,7 +18,7 @@ extension HTTPServerBuilder {
     /// open streams then takes 5 seconds or more. This builder closes the socket
     /// once the server has asked to close and the peer's input has ended. Peers
     /// that never answer still fall back to NIOSSL's timeout. Like
-    /// ``mcpHTTP1(configuration:)``, it adds an ``MCPConnectionWatcher``.
+    /// ``mcpHTTP1(configuration:)``, it adds a connection watcher.
     ///
     /// - Parameters:
     ///   - tlsConfiguration: The server's TLS configuration.

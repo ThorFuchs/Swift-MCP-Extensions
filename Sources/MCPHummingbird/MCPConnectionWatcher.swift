@@ -12,38 +12,38 @@ import NIOCore
 /// ``HummingbirdCore/HTTPServerBuilder/mcpTLS(tlsConfiguration:configuration:)`` add this handler,
 /// and ``Hummingbird/RouterMethods/addMCPEndpoint(_:at:maximumBodyBytes:serverCard:)`` ends
 /// the stream as soon as it fires (with an ``MCPConnectionAwareRequestContext``).
-public final class MCPConnectionWatcher: ChannelInboundHandler, RemovableChannelHandler, @unchecked Sendable {
+final class MCPConnectionWatcher: ChannelInboundHandler, RemovableChannelHandler, @unchecked Sendable {
     /// The watcher reads nothing; it passes every event on unchanged.
-    public typealias InboundIn = NIOAny
+    typealias InboundIn = NIOAny
     // Created in handlerAdded on the channel's event loop; completed there.
     private var promise: EventLoopPromise<Void>?
 
     /// Creates a watcher; add one per connection.
-    public init() {}
+    init() {}
 
     /// Completes when the connection's input ends or the connection closes.
     var ended: EventLoopFuture<Void>? { promise?.futureResult }
 
     /// Prepares the watcher's future on the connection's event loop.
-    public func handlerAdded(context: ChannelHandlerContext) {
+    func handlerAdded(context: ChannelHandlerContext) {
         promise = context.eventLoop.makePromise()
     }
 
     /// Completes the watcher's future: the connection is being torn down.
-    public func handlerRemoved(context: ChannelHandlerContext) {
+    func handlerRemoved(context: ChannelHandlerContext) {
         promise?.succeed()
     }
 
     /// Completes the watcher's future when the client's input ends
     /// (`ChannelEvent.inputClosed`), then passes the event on.
-    public func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
+    func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
         if let event = event as? ChannelEvent, event == .inputClosed { promise?.succeed() }
         context.fireUserInboundEventTriggered(event)
     }
 
     /// Completes the watcher's future when the connection closes, then passes
     /// the event on.
-    public func channelInactive(context: ChannelHandlerContext) {
+    func channelInactive(context: ChannelHandlerContext) {
         promise?.succeed()
         context.fireChannelInactive()
     }
@@ -60,7 +60,7 @@ public final class MCPConnectionWatcher: ChannelInboundHandler, RemovableChannel
 }
 
 extension HTTPServerBuilder {
-    /// HTTP/1.1 for MCP endpoints: `.http1()` plus an ``MCPConnectionWatcher``, so
+    /// HTTP/1.1 for MCP endpoints: `.http1()` plus a connection watcher, so
     /// server-sent event streams end as soon as their client goes away.
     ///
     /// - Parameter configuration: The HTTP/1.1 channel configuration; its additional

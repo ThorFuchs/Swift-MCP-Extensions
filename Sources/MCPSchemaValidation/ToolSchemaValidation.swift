@@ -168,7 +168,7 @@ public struct ToolSchemaValidation: Sendable {
     /// Whether a `tools/call` result is one the `outputSchema` applies to:
     /// a finished, successful result. Error results, input requests and
     /// task handles are not checked.
-    public static func appliesOutputSchema(to result: CallTool.Result) -> Bool {
+    static func appliesOutputSchema(to result: CallTool.Result) -> Bool {
         !result.isError && result.task == nil && result.inputRequirement == nil
     }
 
