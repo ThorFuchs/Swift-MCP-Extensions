@@ -21,6 +21,35 @@ version does.
 
 - `.spi.yml` no longer pins a Swift version for documentation builds.
 
+### Breaking
+
+These changes prepare the public API for 1.0; see "Migrating to 0.2.0" below.
+
+- `MCPTaskStoreSQLite`: no Swift-SQLite type is public any more.
+  `SQLiteTaskStore.database`, `SQLiteTaskStore.migrations` and
+  `SQLiteTaskStore.open(_:options:)` (with a `SQLiteConfiguration`) are
+  internal. Use `open(path:options:)`; the new `Options.busyTimeout` and
+  `Options.flushesDriveCache` cover the settings it did not. The new
+  `SQLiteTaskStore.schemaVersion` names the file's schema.
+- `SQLiteTaskStoreError` is a struct with a `code` (`duplicateID`,
+  `recordTooLarge`, `invalidRecord`, `invalidOptions`, `storage`), a
+  `message`, the `taskID` and the `underlying` error. Database failures are now
+  `storage` errors instead of Swift-SQLite's `SQLiteError`.
+
+### Fixed
+
+- `SQLiteTaskStore.update(_:ifUnchangedFrom:)` now throws `CancellationError`
+  like every other operation when the calling task is cancelled while it waits
+  for the database.
+
+### Migrating to 0.2.0
+
+| 0.1.0 | 0.2.0 |
+|---|---|
+| `SQLiteTaskStore.open(SQLiteConfiguration(path: p), options: o)` | `SQLiteTaskStore.open(path: p, options: o)` |
+| `catch SQLiteTaskStoreError.duplicateID(let id)` | `catch let error as SQLiteTaskStoreError where error.code == .duplicateID` (the id is `error.taskID`) |
+| `catch let error as SQLiteError` | `catch let error as SQLiteTaskStoreError where error.code == .storage` |
+
 ## [0.1.0] - 2026-12-19
 
 First release: seven add-on products for the official MCP Swift SDK

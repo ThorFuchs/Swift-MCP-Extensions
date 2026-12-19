@@ -45,7 +45,9 @@ struct SQLiteTaskStoreTests {
         try await store.insert(record)
         #expect(try await store.record(id: "a") == record)
         #expect(try await store.record(id: "missing") == nil)
-        await #expect(throws: SQLiteTaskStoreError.duplicateID("a")) { try await store.insert(record) }
+        let error = await #expect(throws: SQLiteTaskStoreError.self) { try await store.insert(record) }
+        #expect(error?.code == .duplicateID)
+        #expect(error?.taskID == "a")
         await store.close()
     }
 
@@ -266,18 +268,101 @@ struct SQLiteTaskStoreTests {
         let store = try await SQLiteTaskStore.open(
             path: db.path, options: SQLiteTaskStore.Options(maximumRecordBytes: 4096))
         let big = task("big", status: .completed, result: ["text": .string(String(repeating: "x", count: 8192))])
-        await #expect(throws: SQLiteTaskStoreError.self) { try await store.insert(big) }
+        let insertError = await #expect(throws: SQLiteTaskStoreError.self) { try await store.insert(big) }
+        #expect(insertError?.code == .recordTooLarge)
+        #expect(insertError?.taskID == "big")
         try await store.insert(task("small"))
-        await #expect(throws: SQLiteTaskStoreError.self) { try await store.update(big.withID("small")) }
+        let updateError = await #expect(throws: SQLiteTaskStoreError.self) {
+            try await store.update(big.withID("small"))
+        }
+        #expect(updateError?.code == .recordTooLarge)
+        let conditionalError = await #expect(throws: SQLiteTaskStoreError.self) {
+            _ = try await store.update(big.withID("small"), ifUnchangedFrom: task("small"))
+        }
+        #expect(conditionalError?.code == .recordTooLarge)
         await store.close()
     }
 
     @Test("Options that do not fit the configuration are refused")
     func invalidOptions() async throws {
         let db = try TemporaryDatabase()
-        await #expect(throws: SQLiteTaskStoreError.self) {
-            _ = try await SQLiteTaskStore.open(path: db.path, options: SQLiteTaskStore.Options(maximumRecordBytes: 0))
+        for options in [
+            SQLiteTaskStore.Options(maximumRecordBytes: 0),
+            SQLiteTaskStore.Options(busyTimeout: .seconds(-1)),
+            SQLiteTaskStore.Options(busyTimeout: .seconds(601)),
+        ] {
+            let error = await #expect(throws: SQLiteTaskStoreError.self) {
+                _ = try await SQLiteTaskStore.open(path: db.path, options: options)
+            }
+            #expect(error?.code == .invalidOptions)
         }
+    }
+
+    @Test("Durability options reach the database, and a store opens with both settings")
+    func durabilityOptions() async throws {
+        let db = try TemporaryDatabase()
+        let options = SQLiteTaskStore.Options(busyTimeout: .milliseconds(250), flushesDriveCache: false)
+        let store = try await SQLiteTaskStore.open(path: db.path, options: options)
+        try await store.insert(task("a"))
+        #expect(try await store.record(id: "a") != nil)
+        #expect(store.options.busyTimeout == .milliseconds(250))
+        #expect(store.options.flushesDriveCache == false)
+        await store.close()
+    }
+
+    @Test("The schema version matches the migrations")
+    func schemaVersion() {
+        #expect(SQLiteTaskStore.schemaVersion == SQLiteTaskStore.migrations.count)
+        #expect(SQLiteTaskStore.migrations.map(\.version) == Array(1...SQLiteTaskStore.schemaVersion))
+    }
+
+    @Test("A file that is not a task database is refused with a storage error")
+    func notADatabase() async throws {
+        let db = try TemporaryDatabase()
+        try Data(repeating: 0x42, count: 8192).write(to: URL(fileURLWithPath: db.path))
+        let error = await #expect(throws: SQLiteTaskStoreError.self) {
+            _ = try await SQLiteTaskStore.open(path: db.path)
+        }
+        #expect(error?.code == .storage)
+        #expect(error?.underlying != nil)
+    }
+
+    @Test("A file written by a newer release is refused")
+    func newerSchema() async throws {
+        let db = try TemporaryDatabase()
+        let store = try await SQLiteTaskStore.open(path: db.path)
+        try await store.database.write { (transaction) throws(SQLiteError) in
+            try transaction.execute("PRAGMA user_version = \(SQLiteTaskStore.schemaVersion + 1)")
+        }
+        await store.close()
+        let error = await #expect(throws: SQLiteTaskStoreError.self) {
+            _ = try await SQLiteTaskStore.open(path: db.path)
+        }
+        #expect(error?.code == .storage)
+    }
+
+    @Test("Operations after close throw storage errors")
+    func afterClose() async throws {
+        let db = try TemporaryDatabase()
+        let store = try await SQLiteTaskStore.open(path: db.path)
+        await store.close()
+        let error = await #expect(throws: SQLiteTaskStoreError.self) { try await store.insert(task("a")) }
+        #expect(error?.code == .storage)
+    }
+
+    @Test("Errors compare by code, message and task, and describe themselves")
+    func errorValue() {
+        struct Cause: Error, CustomStringConvertible { var description: String { "disk on fire" } }
+        let plain = SQLiteTaskStoreError(.storage, "Write failed", taskID: "t")
+        let caused = SQLiteTaskStoreError(.storage, "Write failed", taskID: "t", underlying: Cause())
+        #expect(plain == caused)
+        #expect(plain.hashValue == caused.hashValue)
+        #expect(plain != SQLiteTaskStoreError(.invalidRecord, "Write failed", taskID: "t"))
+        #expect(caused.description == "storage: Write failed (task t): disk on fire")
+        #expect(SQLiteTaskStoreError(.duplicateID, "Twice").description == "duplicateID: Twice")
+        let codes: [SQLiteTaskStoreError.Code] = [.duplicateID, .recordTooLarge, .invalidRecord, .invalidOptions, .storage]
+        #expect(Set(codes).count == 5)
+        #expect(codes.map(\.description) == ["duplicateID", "recordTooLarge", "invalidRecord", "invalidOptions", "storage"])
     }
 }
 
