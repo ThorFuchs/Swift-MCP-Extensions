@@ -7,7 +7,7 @@ import NIOCore
 ///
 /// With any other context the endpoint notices a closed connection only when its
 /// next write fails, at the latest after one SSE keep-alive interval
-/// (``MCPHTTPEndpoint/Configuration/keepAliveInterval``).
+/// (`MCPHTTPEndpoint.Configuration.keepAliveInterval`).
 public protocol MCPConnectionAwareRequestContext: RequestContext {
     /// The connection the request arrived on.
     var channel: any Channel { get }

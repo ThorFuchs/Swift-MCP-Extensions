@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/ThorFuchs/Swift-MCP-Extensions/security/advisories/new
+    about: Report privately; see SECURITY.md.
+  - name: Bug in the official MCP Swift SDK
+    url: https://github.com/modelcontextprotocol/swift-sdk/issues
+    about: Problems in the MCP product itself belong upstream.

@@ -34,6 +34,12 @@ public struct SchemaValidationResult: Sendable, Hashable {
     /// Whether ``issues`` lists every failing keyword the engine found.
     public var issuesComplete: Bool
 
+    /// Creates a verdict.
+    ///
+    /// - Parameters:
+    ///   - isValid: See ``isValid``.
+    ///   - issues: See ``issues``.
+    ///   - issuesComplete: See ``issuesComplete``.
     public init(isValid: Bool, issues: [SchemaValidationIssue] = [], issuesComplete: Bool = true) {
         self.isValid = isValid
         self.issues = issues
@@ -54,12 +60,19 @@ public struct SchemaValidationIssue: Sendable, Hashable, CustomStringConvertible
     /// `false` subschema (such as `"additionalProperties": false`).
     public var keyword: String
 
+    /// Creates an issue.
+    ///
+    /// - Parameters:
+    ///   - instanceLocation: See ``instanceLocation``.
+    ///   - keywordLocation: See ``keywordLocation``.
+    ///   - keyword: See ``keyword``.
     public init(instanceLocation: String, keywordLocation: String, keyword: String) {
         self.instanceLocation = instanceLocation
         self.keywordLocation = keywordLocation
         self.keyword = keyword
     }
 
+    /// The issue as `<instance location> fails <keyword> at <keyword location>`.
     public var description: String {
         "\(instanceLocation.isEmpty ? "/" : instanceLocation) fails \(keyword) at \(keywordLocation.isEmpty ? "/" : keywordLocation)"
     }

@@ -1,23 +1,30 @@
 # Swift MCP Extensions
 
+[![CI](https://github.com/ThorFuchs/Swift-MCP-Extensions/actions/workflows/ci.yml/badge.svg)](https://github.com/ThorFuchs/Swift-MCP-Extensions/actions/workflows/ci.yml)
+[![Official conformance](https://github.com/ThorFuchs/Swift-MCP-Extensions/actions/workflows/conformance.yml/badge.svg)](https://github.com/ThorFuchs/Swift-MCP-Extensions/actions/workflows/conformance.yml)
+
 Add-ons for the official [MCP Swift SDK](https://github.com/modelcontextprotocol/swift-sdk)
 (`MCP`, 1.x). Each add-on is its own library product, plugs into one of the SDK's
 public extension points, and depends on nothing it does not need.
 
-These packages replace the matching parts of our earlier standalone SDK
-(Swift-MCP-SDK), which is being retired in favour of the official SDK.
+These packages replace the matching parts of an earlier standalone SDK
+(Swift-MCP-SDK), which is retired in favour of the official SDK.
 
 ## Products
 
-| Product | Extension point | Status |
+| Product | Extension point | Needs |
 |---|---|---|
-| `MCPTaskStoreSQLite` | `TaskStore` | Merged |
-| `MCPHTTPEndpoint` | `HTTPServerTransport` routing (both eras on one path) | Merged |
-| `MCPHummingbird` | Hummingbird 2 hosting, HTTPS | Merged |
-| `MCPAsyncHTTPClientTransport` | `Transport` (Streamable HTTP client on AsyncHTTPClient) | In review |
-| `MCPServiceLifecycle` | `Server` start/stop as a `Service`, readiness | In review |
-| `MCPObservability` | `TransportWrapper` (OpenTelemetry MCP spans and metrics) | In review |
-| `MCPSchemaValidation` | `addTool` / `callTool`: tool input and output validation | In review |
+| `MCPTaskStoreSQLite` | `TaskStore`: durable tasks in SQLite | Swift 6.4, trait `SQLite` |
+| `MCPHTTPEndpoint` | `HTTPServerTransport` routing (both eras on one path) | |
+| `MCPHummingbird` | Hummingbird 2 hosting, HTTPS | |
+| `MCPAsyncHTTPClientTransport` | `Transport` (Streamable HTTP client on AsyncHTTPClient) | |
+| `MCPServiceLifecycle` | `Server` start/stop as a `Service`, readiness | |
+| `MCPObservability` | `TransportWrapper` (OpenTelemetry MCP spans and metrics) | |
+| `MCPSchemaValidation` | `addTool` / `callTool`: tool input and output validation | engine: Swift 6.4, trait `JSONSchema` |
+
+Every product has a DocC catalog with getting-started and behaviour guides;
+build them with `Scripts/docs.sh`. Changes are listed in
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Requirements
 
@@ -28,6 +35,25 @@ These packages replace the matching parts of our earlier standalone SDK
 - macOS 15, iOS 18 or Linux.
 - The official `MCP` package, 1.0.0 up to the next major version.
 
+## Installation
+
+Add the package next to the official SDK and depend on the products you use:
+
+```swift
+dependencies: [
+    .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", from: "1.0.0"),
+    .package(url: "https://github.com/ThorFuchs/Swift-MCP-Extensions.git", from: "0.1.0"),
+],
+targets: [
+    .target(name: "MyServer", dependencies: [
+        .product(name: "MCP", package: "swift-sdk"),
+        .product(name: "MCPHummingbird", package: "Swift-MCP-Extensions"),
+    ]),
+]
+```
+
+Only the products you name are built; each brings only its own dependencies.
+
 ## MCPTaskStoreSQLite
 
 A durable task store for `TaskManager`: tasks survive restarts and crashes.
@@ -36,7 +62,7 @@ the `SQLite` trait where you depend on this package; without it, SwiftPM never
 loads Swift-SQLite and the other products build on Swift 6.2:
 
 ```swift
-.package(url: "https://github.com/ThorFuchs/Swift-MCP-Extensions.git", branch: "main", traits: ["SQLite"]),
+.package(url: "https://github.com/ThorFuchs/Swift-MCP-Extensions.git", from: "0.1.0", traits: ["SQLite"]),
 // ...
 .product(name: "MCPTaskStoreSQLite", package: "Swift-MCP-Extensions"),
 ```
@@ -153,7 +179,7 @@ loads Swift-JSON, and the validation API builds on Swift 6.2 for an engine of
 your own.
 
 ```swift
-.package(url: "https://github.com/ThorFuchs/Swift-MCP-Extensions.git", branch: "main", traits: ["JSONSchema"]),
+.package(url: "https://github.com/ThorFuchs/Swift-MCP-Extensions.git", from: "0.1.0", traits: ["JSONSchema"]),
 // ...
 .product(name: "MCPSchemaValidation", package: "Swift-MCP-Extensions"),
 ```
@@ -308,10 +334,10 @@ try await group.run()
 ## Testing
 
 ```bash
-swift test                  # Swift 6.2 or later
-swift test --traits SQLite  # Swift 6.4: adds the SQLite store's tests
-swift test --traits JSONSchema  # Swift 6.4: adds SwiftJSONSchemaValidator's tests
-Scripts/docs.sh             # DocC for MCPAsyncHTTPClientTransport, warnings as errors
+swift test                               # Swift 6.2 or later
+swift test --traits SQLite,JSONSchema    # Swift 6.4: adds the SQLite store and SwiftJSONSchemaValidator
+Scripts/docs.sh                          # DocC for every product, warnings as errors, all public symbols documented
+Scripts/coverage.sh                      # line coverage per product; fails below 90%
 # TLSCloseTests need python3 (MCP_TEST_PYTHON to override); they are skipped without it.
 # The official conformance suite's server legs, with tasks kept in SQLite:
 Scripts/conformance/run-official-conformance.sh 1.0.0
@@ -323,6 +349,17 @@ The conformance scripts clone the official SDK at the given ref, swap in the
 add-on (`SQLiteTaskStore` in `everything-server`, `AsyncHTTPClientTransport` in
 `everything-client`), and run the default, 2025-11-25 and 2026-07-28 legs against
 the official baselines. They need Node 24.
+
+CI runs the tests on Linux (Swift 6.2.3 without traits; Swift 6.4.4 with each
+trait combination; debug and release) and macOS, plus the documentation and
+coverage gates. The conformance workflow runs when wire code changes, weekly,
+and on demand.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the rules for add-ons and the
+quality bar of a pull request, [SECURITY.md](SECURITY.md) to report a
+vulnerability, and [Docs/RELEASING.md](Docs/RELEASING.md) for the release gate.
 
 ## License
 

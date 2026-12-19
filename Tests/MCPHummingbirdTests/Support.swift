@@ -46,13 +46,14 @@ final class RunningApp: Sendable {
 
     static func start(
         server: HTTPServerBuilder = .mcpHTTP1(), tls: Bool = false,
+        serverCard: ServerCardResponder? = nil,
         configure: (inout MCPHTTPEndpoint.Configuration) -> Void = { _ in }
     ) async throws -> RunningApp {
         var configuration = MCPHTTPEndpoint.Configuration(originValidator: .localhost())
         configure(&configuration)
         let endpoint = MCPHTTPEndpoint(configuration: configuration) { await makeEchoServer() }
         let router = Router(context: MCPRequestContext.self)
-        router.addMCPEndpoint(endpoint)
+        router.addMCPEndpoint(endpoint, serverCard: serverCard)
         let (ports, continuation) = AsyncStream<Int>.makeStream()
         var logger = Logger(label: "test")
         logger.logLevel = .critical

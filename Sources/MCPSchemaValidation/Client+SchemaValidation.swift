@@ -57,7 +57,7 @@ extension Client {
     /// Calls a tool and checks the result's `structuredContent` against the
     /// tool's `outputSchema`.
     ///
-    /// The call itself is ``Client/callTool(name:arguments:meta:)``. Error
+    /// The call itself is `Client.callTool(name:arguments:meta:)`. Error
     /// results are returned unchecked, as the specification exempts them.
     ///
     /// - Parameters:

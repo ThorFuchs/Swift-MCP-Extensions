@@ -75,7 +75,7 @@ func connectedPair(
 ) async throws -> (Server, Client) {
     let server = Server(name: "com.example/validated", version: "1.0.0")
     try await register(server)
-    let (clientTransport, serverTransport) = await InMemoryTransport.makePair()
+    let (clientTransport, serverTransport) = InMemoryTransport.makePair()
     try await server.start(transport: serverTransport)
     let client = Client(name: "test", version: "1.0", configuration: Client.Configuration(protocolMode: mode))
     try await client.connect(transport: clientTransport)

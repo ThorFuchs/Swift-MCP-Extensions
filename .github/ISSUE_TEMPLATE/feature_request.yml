@@ -1,0 +1,29 @@
+name: Feature or new add-on
+description: Propose new behaviour, a public API change or a new add-on.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or behaviour
+      render: swift
+    validations:
+      required: true
+  - type: textarea
+    id: official-sdk
+    attributes:
+      label: Official SDK fit
+      description: >
+        Which extension point of the official SDK does this plug into? Would it
+        belong in the official SDK instead (link a SEP or upstream issue)?
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: New dependencies
+      description: Any new package, and the Swift version it needs.

@@ -191,7 +191,7 @@ struct SQLiteTaskStoreTests {
         }
         for owner in [nil, "p0", "p1"] as [String?] {
             #expect(try await store.records(owner: owner) == reference.records(owner: owner))
-            for cursor in try await reference.records(owner: owner).map(\.id) {
+            for cursor in await reference.records(owner: owner).map(\.id) {
                 for limit in [1, 2, 5] {
                     #expect(
                         try await store.records(owner: owner, startingAt: cursor, limit: limit)

@@ -40,7 +40,9 @@ public actor ObservedTransport: TransportWrapper {
     /// Which side of the connection the wrapped transport serves. It names the session
     /// duration metric; operations are named by the direction of each request.
     public enum Role: String, Sendable {
+        /// The wrapped transport belongs to an MCP client (`mcp.client.session.duration`).
         case client
+        /// The wrapped transport belongs to an MCP server (`mcp.server.session.duration`).
         case server
     }
 

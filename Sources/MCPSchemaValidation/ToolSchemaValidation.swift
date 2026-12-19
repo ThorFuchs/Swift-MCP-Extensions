@@ -3,7 +3,9 @@ import MCP
 
 /// Which schema of a tool a check or failure concerns.
 public enum ToolSchemaKind: String, Sendable, Hashable {
+    /// The tool's `inputSchema`, which its arguments must match.
     case input = "inputSchema"
+    /// The tool's `outputSchema`, which its `structuredContent` must match.
     case output = "outputSchema"
 }
 
@@ -18,6 +20,7 @@ public enum ToolSchemaValidationError: Error, Sendable, Hashable, CustomStringCo
     /// The result's `structuredContent` does not conform to the tool's `outputSchema`.
     case invalidStructuredContent(tool: String, issues: [SchemaValidationIssue])
 
+    /// A message that names the tool, the schema and the failing keywords.
     public var description: String {
         switch self {
         case .unusableSchema(let tool, let kind, let reason):
