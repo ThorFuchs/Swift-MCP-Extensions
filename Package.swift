@@ -23,6 +23,7 @@ let package = Package(
         .library(name: "MCPAsyncHTTPClientTransport", targets: ["MCPAsyncHTTPClientTransport"]),
         .library(name: "MCPSchemaValidation", targets: ["MCPSchemaValidation"]),
         .library(name: "MCPObservability", targets: ["MCPObservability"]),
+        .library(name: "MCPServiceLifecycle", targets: ["MCPServiceLifecycle"]),
     ],
     traits: [
         .trait(
@@ -113,6 +114,28 @@ let package = Package(
                 .product(name: "Logging", package: "swift-log"),
                 .product(name: "CoreMetrics", package: "swift-metrics"),
                 .product(name: "Tracing", package: "swift-distributed-tracing"),
+            ],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .target(
+            name: "MCPServiceLifecycle",
+            dependencies: [
+                .product(name: "MCP", package: "swift-sdk"),
+                .product(name: "ServiceLifecycle", package: "swift-service-lifecycle"),
+                .product(name: "Logging", package: "swift-log"),
+            ],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "MCPServiceLifecycleTests",
+            dependencies: [
+                "MCPServiceLifecycle",
+                "MCPHummingbird",
+                "MCPHTTPEndpoint",
+                .product(name: "MCP", package: "swift-sdk"),
+                .product(name: "Hummingbird", package: "hummingbird"),
+                .product(name: "ServiceLifecycle", package: "swift-service-lifecycle"),
+                .product(name: "Logging", package: "swift-log"),
             ],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),

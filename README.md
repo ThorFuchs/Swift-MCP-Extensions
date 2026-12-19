@@ -15,7 +15,7 @@ These packages replace the matching parts of our earlier standalone SDK
 | `MCPHTTPEndpoint` | `HTTPServerTransport` routing (both eras on one path) | Merged |
 | `MCPHummingbird` | Hummingbird 2 hosting, HTTPS | Merged |
 | `MCPAsyncHTTPClientTransport` | `Transport` (Streamable HTTP client on AsyncHTTPClient) | In review |
-| `MCPServiceLifecycle` | `Server` start/stop | Planned |
+| `MCPServiceLifecycle` | `Server` start/stop as a `Service`, readiness | In review |
 | `MCPObservability` | `TransportWrapper` (OpenTelemetry MCP spans and metrics) | In review |
 | `MCPSchemaValidation` | `addTool` / `callTool`: tool input and output validation | In review |
 
@@ -248,6 +248,53 @@ try await server.start(transport: transport)
   is not their current span; the request middleware planned for SDK 1.2
   (SEP-3371) would allow that. Batches are counted and traced, but trace
   context is only injected into single messages.
+
+## MCPServiceLifecycle
+
+`MCPServerService` runs one `Server` on one transport as a
+[swift-service-lifecycle](https://github.com/swift-server/swift-service-lifecycle)
+`Service`: the service group starts the server and stops it on graceful
+shutdown or cancellation. A stdio server that stops on SIGTERM or SIGINT:
+
+```swift
+import Logging
+import MCP
+import MCPServiceLifecycle
+import ServiceLifecycle
+
+let server = Server(name: "com.example/files", version: "1.0.0")
+// ... register tools, resources and prompts ...
+let mcp = MCPServerService(server: server, transport: StdioTransport(), logger: logger)
+let group = ServiceGroup(configuration: .init(
+    services: [.init(service: mcp, successTerminationBehavior: .gracefullyShutdownGroup)],
+    gracefulShutdownSignals: [.sigterm, .sigint],
+    logger: logger))
+try await group.run()
+```
+
+- `run()` returns when the transport closes, for stdio when the client closes
+  standard input. `successTerminationBehavior: .gracefullyShutdownGroup` turns
+  that into the end of the process; ServiceGroup's default treats it as an error.
+- Graceful shutdown calls `Server.stop()`: open `subscriptions/listen` streams
+  end with their result, then the transport disconnects. A shutdown while the
+  transport is still connecting ends the run cleanly.
+- ServiceGroup stops services in reverse order. List what the handlers use (a
+  database, an HTTP client) before the MCP service, so it is still there while
+  the server stops.
+- `readiness` says where the run is (`idle`, `starting`, `ready`, `draining`,
+  `stopped`, `failed`); `waitUntilReady()` waits for the server to serve.
+  A readiness route in Hummingbird:
+
+  ```swift
+  router.get("readyz") { _, _ -> HTTPResponse.Status in
+      mcp.readiness.isReady ? .ok : .serviceUnavailable
+  }
+  ```
+- `MCPServerService(server:logger:makeTransport:)` makes the transport only
+  when the service runs.
+- A service runs once. The HTTP endpoint serves many servers, one per session:
+  run it with `MCPEndpointService` from `MCPHummingbird`, in the same group if
+  the process also serves a local transport.
 
 ## Rules for add-ons
 
