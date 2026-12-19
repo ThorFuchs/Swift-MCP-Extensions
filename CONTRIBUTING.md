@@ -52,6 +52,7 @@ swift test                                   # Swift 6.2 or later
 swift test --traits SQLite,JSONSchema        # Swift 6.4: everything
 Scripts/docs.sh --all                        # DocC for every product, warnings as errors
 Scripts/coverage.sh                          # per-product line coverage
+Scripts/api-breakage.sh                      # public API breaks against the last tag
 ```
 
 `TLSCloseTests` need `python3` (`MCP_TEST_PYTHON` overrides it); they are

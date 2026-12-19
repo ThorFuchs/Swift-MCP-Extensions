@@ -26,12 +26,15 @@ All on the commit to be tagged:
    at 90% of lines or more. Record the table in the release notes.
 4. `Scripts/docs.sh --all` on Swift 6.4: every public symbol documented, no
    DocC warnings.
-5. A 6.2 consumer check: a scratch package on Swift 6.2.3 that depends on the
+5. `Scripts/api-breakage.sh` (also the CI job of the same name): every
+   breaking change against the previous tag is intended and listed in
+   `CHANGELOG.md`. From 1.0 on, a breaking change needs a new major version.
+6. A 6.2 consumer check: a scratch package on Swift 6.2.3 that depends on the
    tag candidate by revision, with no traits, resolves without Swift-SQLite and
    Swift-JSON and builds every product but `MCPTaskStoreSQLite`.
-6. `CHANGELOG.md`: move "Unreleased" to the new version with today's date and
+7. `CHANGELOG.md`: move "Unreleased" to the new version with today's date and
    add the compare link.
-7. README: dependency snippets name the new version.
+8. README: dependency snippets name the new version.
 
 ## Steps
 

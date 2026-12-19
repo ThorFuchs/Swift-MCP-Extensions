@@ -102,6 +102,23 @@ jobs:
         run: command -v python3 || (apt-get update -q && apt-get install -y -q python3)
       - run: Scripts/docs.sh --all
 
+  api-breakage:
+    name: API breakage against the last tag (reports only before 1.0)
+    runs-on: ubuntu-24.04
+    container: swift:6.4.4-noble
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Check the public API
+        # Before 1.0, breaking changes are expected and only reported.
+        # From 1.0 on, drop the `|| echo` so a breaking change fails the job.
+        run: |
+          Scripts/api-breakage.sh -- --force-resolved-versions || \
+            echo "::warning title=API breakage::Breaking API changes against $(git describe --tags --abbrev=0). Expected before 1.0; list them in CHANGELOG.md."
+
   coverage:
     name: Coverage (every product at or above 90% of lines)
     runs-on: ubuntu-24.04

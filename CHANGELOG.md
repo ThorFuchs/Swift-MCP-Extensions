@@ -14,6 +14,8 @@ version does.
   the official SDK, and where each product's documentation lives.
 - `Docs/repository-settings.md`: repository description, topics and Swift
   Package Index registration.
+- `Scripts/api-breakage.sh` and a CI job that report public API changes that
+  break callers, compared with the last tag. Before 1.0 the job only warns.
 
 ### Changed
 
