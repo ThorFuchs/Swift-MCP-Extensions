@@ -16,7 +16,7 @@ These packages replace the matching parts of our earlier standalone SDK
 | `MCPHummingbird` | Hummingbird 2 hosting, HTTPS | Merged |
 | `MCPAsyncHTTPClientTransport` | `Transport` (Streamable HTTP client on AsyncHTTPClient) | In review |
 | `MCPServiceLifecycle` | `Server` start/stop | Planned |
-| `MCPObservability` | `TransportWrapper` | Planned |
+| `MCPObservability` | `TransportWrapper` (OpenTelemetry MCP spans and metrics) | In review |
 | `MCPSchemaValidation` | `addTool` / `callTool`: tool input and output validation | In review |
 
 ## Requirements
@@ -128,8 +128,14 @@ try await client.connect(transport: transport)
 - Without an `httpClient` argument the transport creates a client that never
   follows redirects and shuts it down at `disconnect()`. A client you pass stays
   yours, with its own redirect setting.
+- Time spent in the authorizer (an interactive sign-in) is reported per request,
+  so `Client` timeouts leave it out, as with the official transport.
 - Not covered: per-request tracking inside JSON-RPC batches, and the official
   transport's `requestModifier` (use `Configuration.headers`).
+
+The DocC catalog covers getting started, authorization, the wire behaviour of
+each protocol revision and migrating from `HTTPClientTransport`; build it with
+`Scripts/docs.sh`.
 
 The official client conformance suite passes with this transport in place of
 `HTTPClientTransport` in its `everything-client`: default, 2025-11-25 and
@@ -198,6 +204,50 @@ check runs under finite limits (`.conservative`, `.balanced`, `.generous`).
 `format` is an annotation unless `assertsFormats` is set. See
 [Docs/value-fidelity.md](Docs/value-fidelity.md) for how `Value` numbers reach
 the engine.
+## MCPObservability
+
+`ObservedTransport` wraps any transport, on a server or a client, and records
+spans and metrics that follow the OpenTelemetry semantic conventions for MCP,
+through swift-distributed-tracing and swift-metrics. Bootstrap those systems
+as usual (for example with swift-otel), or pass a tracer and a metrics factory:
+
+```swift
+import MCP
+import MCPObservability
+
+// One per process: it holds the metric handlers and the series limit.
+let telemetry = MCPTelemetry(configuration: .init(networkTransport: "pipe"))
+
+let transport = ObservedTransport(wrapping: StdioTransport(), role: .server, telemetry: telemetry)
+try await server.start(transport: transport)
+```
+
+- Spans: `mcp.server` for each request or notification the peer sends,
+  `mcp.client` for each one sent to it, named `tools/call echo`,
+  `prompts/get p` or the method. Attributes: `mcp.method.name`,
+  `jsonrpc.request.id`, `gen_ai.tool.name`, `gen_ai.prompt.name`,
+  `mcp.protocol.version`, `mcp.session.id`, `error.type`, `rpc.status_code`,
+  `network.*`. `mcp.resource.uri` only with `recordsResourceURIs`.
+- Trace context goes out in `params._meta` (SEP-414), spliced into the encoded
+  bytes so nothing else in the message changes; context the caller already put
+  there wins. Incoming context there becomes the server span's parent, so a
+  client and a server that both use this package share one trace.
+- Metrics: `mcp.{server,client}.operation.duration` and
+  `mcp.{server,client}.session.duration`, plus `mcp.transport.messages`,
+  `mcp.transport.message.size` and `mcp.transport.requests.active`.
+- Error classification: a JSON-RPC error sets `error.type` to its code, except
+  -32700, -32600, -32601, -32602 and -32002 (the caller's mistake), which only
+  set `rpc.status_code`. A `tools/call` result with `isError` is `_OTHER`;
+  cancelled requests are `cancelled`, and requests open when the connection
+  ends are `connection_closed`.
+- Payloads, arguments and results are never recorded. Tool, prompt and unknown
+  method names come from the peer, so after `maximumMetricSeries` (1000) they
+  are reported as `_OTHER`, and at most `maximumTrackedRequests` (4096)
+  requests per direction are tracked at a time.
+- Limits: the server's handlers run in the SDK's own tasks, so the server span
+  is not their current span; the request middleware planned for SDK 1.2
+  (SEP-3371) would allow that. Batches are counted and traced, but trace
+  context is only injected into single messages.
 
 ## Rules for add-ons
 
@@ -214,6 +264,7 @@ the engine.
 swift test                  # Swift 6.2 or later
 swift test --traits SQLite  # Swift 6.4: adds the SQLite store's tests
 swift test --traits JSONSchema  # Swift 6.4: adds SwiftJSONSchemaValidator's tests
+Scripts/docs.sh             # DocC for MCPAsyncHTTPClientTransport, warnings as errors
 # TLSCloseTests need python3 (MCP_TEST_PYTHON to override); they are skipped without it.
 # The official conformance suite's server legs, with tasks kept in SQLite:
 Scripts/conformance/run-official-conformance.sh 1.0.0

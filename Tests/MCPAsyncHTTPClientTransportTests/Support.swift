@@ -166,3 +166,29 @@ func eventStream(_ text: String, headers: HTTPFields = [:]) -> Response {
 extension Data {
     var text: String { String(decoding: self, as: UTF8.self) }
 }
+
+/// Response bodies that stay open until the test ends them. A body made after
+/// ``finishAll()`` (a request that reached the server late) ends at once, so the
+/// server's graceful shutdown never waits for it.
+final class OpenStreams: Sendable {
+    private let state = Mutex<(finished: Bool, continuations: [AsyncStream<ByteBuffer>.Continuation])>((false, []))
+
+    func make() -> AsyncStream<ByteBuffer> {
+        let (stream, continuation) = AsyncStream<ByteBuffer>.makeStream()
+        let finished = state.withLock { state in
+            if !state.finished { state.continuations.append(continuation) }
+            return state.finished
+        }
+        if finished { continuation.finish() }
+        return stream
+    }
+
+    func finishAll() {
+        let continuations = state.withLock { state in
+            state.finished = true
+            defer { state.continuations = [] }
+            return state.continuations
+        }
+        for continuation in continuations { continuation.finish() }
+    }
+}
