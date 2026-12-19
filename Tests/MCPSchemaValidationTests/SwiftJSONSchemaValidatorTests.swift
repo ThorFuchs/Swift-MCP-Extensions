@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import Foundation
 import JSON
 import MCP
 @testable import MCPSchemaValidation
@@ -111,6 +112,58 @@ struct SwiftJSONSchemaValidatorTests {
         #expect(throws: SwiftJSONValueBridge.NestingTooDeep.self) {
             _ = try SwiftJSONValueBridge.json(from: value, limits: .balanced)
         }
+    }
+
+    @Test("Deep values convert or are refused on a small stack")
+    func depthOnSmallStack() async throws {
+        // Nests `levels` containers, alternating arrays and objects, around a leaf.
+        func nested(_ levels: Int) -> Value {
+            var value: Value = .string("leaf")
+            for level in 0..<levels {
+                value = level.isMultiple(of: 2) ? .array([value, .int(level)]) : ["b": value, "a": .int(level)]
+            }
+            return value
+        }
+        // Runs `body` on a thread with 256 KiB of stack, half of what a Swift
+        // concurrency thread gets on Apple platforms.
+        func onSmallStack(_ body: @escaping @Sendable () -> String) async -> String {
+            await withCheckedContinuation { continuation in
+                let thread = Thread { continuation.resume(returning: body()) }
+                thread.stackSize = 256 << 10
+                thread.start()
+            }
+        }
+        @Sendable func outcome(_ value: Value) -> String {
+            do {
+                _ = try SwiftJSONValueBridge.json(from: value, limits: .offline)
+                return "converted"
+            } catch is SwiftJSONValueBridge.NestingTooDeep {
+                return "too deep"
+            } catch {
+                return "\(error)"
+            }
+        }
+        let deepest = min(SwiftJSONValueBridge.maximumDepth, Int(JSONLimits.offline[.maxDepth]))
+        let allowed = nested(deepest)
+        let refused = nested(SwiftJSONValueBridge.maximumDepth + 1)
+        #expect(await onSmallStack { outcome(allowed) } == "converted")
+        #expect(await onSmallStack { outcome(refused) } == "too deep")
+    }
+
+    @Test("Members are sorted by key and nested values keep their kind")
+    func conversion() throws {
+        let value: Value = ["b": [1, ["z": .null, "a": false]], "a": "text", "c": [:], "d": []]
+        let json = try SwiftJSONValueBridge.json(from: value, limits: .balanced)
+        let expected: JSON = .object(try JSONObject(members: [
+            JSONMember("a", value: .string("text")),
+            JSONMember("b", value: .array([
+                .number(JSONNumber(integer: 1)),
+                .object(try JSONObject(members: [JSONMember("a", value: .boolean(false)), JSONMember("z", value: .null)], limits: .balanced)),
+            ])),
+            JSONMember("c", value: .object(try JSONObject(members: [], limits: .balanced))),
+            JSONMember("d", value: .array([])),
+        ], limits: .balanced))
+        #expect(json == expected)
     }
 
     @Test("Format is an annotation unless asserted")

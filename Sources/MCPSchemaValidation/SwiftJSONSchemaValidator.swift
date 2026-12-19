@@ -101,10 +101,18 @@ public struct SwiftJSONSchemaValidator: ToolSchemaValidator {
         self.registry = try JSONSchemaRegistry(documents: documents, limits: compileLimits)
     }
 
+    /// The base URI of a schema that has no `$id`.
+    static let defaultBaseURI = "https://tool-schema.invalid/root"
+
     public func compile(_ schema: Value) throws -> any CompiledToolSchema {
         let raw = try SwiftJSONValueBridge.json(from: schema, limits: compileLimits)
         let compiler = JSONSchemaCompiler(options: .init(limits: compileLimits, formatAssertion: options.assertsFormats))
-        let plan = try compiler.compileWithReport(raw, registry: registry).result
+        // A schema without `$id` gets a hierarchical base URI. Swift-JSON's
+        // default base is a URN, and Foundation on Apple platforms resolves
+        // `#/$defs/x` against a URN to `urn://#/$defs/x`, which breaks local
+        // `$ref`s there. The `.invalid` host is never fetched.
+        let base = try JSONSchemaURI(Self.defaultBaseURI, limits: compileLimits)
+        let plan = try compiler.compileWithReport(raw, retrievalURI: base, registry: registry).result
         let validator = JSONSchemaValidator(options: .init(
             limits: validationLimits,
             formatAssertion: options.assertsFormats,
@@ -157,21 +165,67 @@ enum SwiftJSONValueBridge {
         var description: String { "The value nests deeper than \(maximumDepth) levels." }
     }
 
-    static func json(from value: Value, limits: JSONLimits, depth: Int = 0) throws -> JSON {
-        guard depth <= maximumDepth else { throw NestingTooDeep(maximumDepth: maximumDepth) }
-        switch value {
-        case .null: return .null
-        case .bool(let bool): return .boolean(bool)
-        case .int(let int): return .number(JSONNumber(integer: int))
-        case .double(let double): return .number(try JSONNumber.fromFiniteDouble(double, limits: limits))
-        case .string(let string): return .string(string)
-        case .array(let array):
-            return .array(try array.map { try json(from: $0, limits: limits, depth: depth + 1) })
-        case .object(let object):
-            let members = try object.sorted { $0.key.utf8.lexicographicallyPrecedes($1.key.utf8) }.map {
-                JSONMember($0.key, value: try json(from: $0.value, limits: limits, depth: depth + 1))
+    /// Converts `value`, at most ``maximumDepth`` containers deep.
+    ///
+    /// The conversion keeps its own stack instead of recursing: a debug build
+    /// recursing 512 levels deep overflows the 512 KiB stack of a Swift
+    /// concurrency thread on Apple platforms.
+    static func json(from value: Value, limits: JSONLimits) throws -> JSON {
+        // An array or object whose children are being converted.
+        enum Open {
+            case array([Value], next: Int, converted: [JSON])
+            case object([(key: String, value: Value)], next: Int, converted: [JSONMember])
+        }
+        var open: [Open] = []
+        var current = value
+        descend: while true {
+            guard open.count <= maximumDepth else { throw NestingTooDeep(maximumDepth: maximumDepth) }
+            var result: JSON
+            switch current {
+            case .null: result = .null
+            case .bool(let bool): result = .boolean(bool)
+            case .int(let int): result = .number(JSONNumber(integer: int))
+            case .double(let double): result = .number(try JSONNumber.fromFiniteDouble(double, limits: limits))
+            case .string(let string): result = .string(string)
+            case .array(let array):
+                guard let first = array.first else { result = .array([]); break }
+                open.append(.array(array, next: 1, converted: []))
+                current = first
+                continue descend
+            case .object(let object):
+                let members = object.sorted { $0.key.utf8.lexicographicallyPrecedes($1.key.utf8) }
+                    .map { (key: $0.key, value: $0.value) }
+                guard let first = members.first else {
+                    result = .object(try JSONObject(members: [], limits: limits))
+                    break
+                }
+                open.append(.object(members, next: 1, converted: []))
+                current = first.value
+                continue descend
             }
-            return .object(try JSONObject(members: members, limits: limits))
+            // Hand the result to the innermost open container; close every
+            // container that is now complete.
+            while let container = open.popLast() {
+                switch container {
+                case .array(let array, let next, var converted):
+                    converted.append(result)
+                    if next < array.count {
+                        open.append(.array(array, next: next + 1, converted: converted))
+                        current = array[next]
+                        continue descend
+                    }
+                    result = .array(converted)
+                case .object(let members, let next, var converted):
+                    converted.append(JSONMember(members[next - 1].key, value: result))
+                    if next < members.count {
+                        open.append(.object(members, next: next + 1, converted: converted))
+                        current = members[next].value
+                        continue descend
+                    }
+                    result = .object(try JSONObject(members: converted, limits: limits))
+                }
+            }
+            return result
         }
     }
 }

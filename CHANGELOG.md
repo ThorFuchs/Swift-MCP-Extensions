@@ -63,6 +63,15 @@ These changes prepare the public API for 1.0; see "Migrating to 0.2.0" below.
 
 ### Fixed
 
+- `SwiftJSONSchemaValidator` converts deeply nested values without recursion.
+  Before, a debug build on Apple platforms crashed with a stack overflow on
+  values near the 512-level nesting limit.
+
+- On Apple platforms, a local `$ref` such as `#/$defs/city` in a schema without
+  `$id` failed to compile: Foundation resolves it against Swift-JSON's default
+  `urn:` base to `urn://#/$defs/city`. Schemas without `$id` now compile with
+  the base URI `https://tool-schema.invalid/root`, which is never fetched.
+
 - A transport test that waited a fixed 150 ms for the authorizer's challenge
   now waits for the challenge itself; it failed under load on Swift 6.2.3.
 
