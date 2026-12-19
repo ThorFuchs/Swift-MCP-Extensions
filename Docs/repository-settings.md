@@ -11,6 +11,30 @@ under **Settings**; this page records what they should be and why.
 - Automatically delete head branches: on.
 - Issues on; Discussions optional; Wiki off (documentation lives in DocC).
 
+## About (the repository's front page)
+
+- Description: "Add-ons for the official MCP Swift SDK: Hummingbird hosting,
+  durable SQLite tasks, AsyncHTTPClient transport, OpenTelemetry, schema
+  validation, service lifecycle" (GitHub caps it at 350 characters).
+- Website: the package's Swift Package Index page,
+  `https://swiftpackageindex.com/ThorFuchs/Swift-MCP-Extensions`, once listed.
+- Topics: `mcp`, `model-context-protocol`, `swift`, `swift-package-manager`,
+  `server-side-swift`, `hummingbird`, `swift-nio`, `opentelemetry`,
+  `json-schema`, `sqlite`, `llm`, `ai`.
+- Releases on, Packages and Deployments off.
+
+## Swift Package Index
+
+1. Requirements, all met from 0.1.0: public repository, a semantic version
+   tag, `Package.swift` at the root, an OSI license.
+2. Add the package through
+   [the Swift Package Index's add-a-package form](https://github.com/SwiftPackageIndex/PackageList/issues/new/choose)
+   with the URL `https://github.com/ThorFuchs/Swift-MCP-Extensions.git`. Its
+   bot opens the pull request to the package list.
+3. After the first build, check the compatibility matrix and the
+   documentation of each target listed in `.spi.yml`. The index builds
+   without package traits, so `MCPTaskStoreSQLite` shows articles only.
+
 ## Branch protection for `main` (ruleset)
 
 Under **Settings → Rules → Rulesets**, a branch ruleset targeting the default

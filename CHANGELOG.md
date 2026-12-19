@@ -8,6 +8,17 @@ version does.
 
 ## [Unreleased]
 
+### Added
+
+- README: Swift Package Index badges, a section on how the package relates to
+  the official SDK, and where each product's documentation lives.
+- `Docs/repository-settings.md`: repository description, topics and Swift
+  Package Index registration.
+
+### Changed
+
+- `.spi.yml` no longer pins a Swift version for documentation builds.
+
 ## [0.1.0] - 2026-12-19
 
 First release: seven add-on products for the official MCP Swift SDK
