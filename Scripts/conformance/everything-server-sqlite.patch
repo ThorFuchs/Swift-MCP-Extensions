@@ -1,0 +1,55 @@
+diff --git a/Package.swift b/Package.swift
+index 39dcf33..355cf50 100644
+--- a/Package.swift
++++ b/Package.swift
+@@ -98,6 +98,7 @@ let package = Package(
+             targets: ["MCPInteropClient"])
+     ],
+     dependencies: [
++        .package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", from: "1.6.0"),
+         .package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.4.0"),
+         .package(url: "https://github.com/apple/swift-system.git", from: "1.0.0"),
+         .package(url: "https://github.com/apple/swift-log.git", from: "1.5.0"),
+@@ -136,6 +137,7 @@ let package = Package(
+             name: "MCPConformanceServer",
+             dependencies: [
+                 "MCP",
++                .product(name: "SQLiteSwift", package: "Swift-SQLite"),
+                 .product(name: "Logging", package: "swift-log"),
+                 .product(name: "NIOCore", package: "swift-nio"),
+                 .product(name: "NIOPosix", package: "swift-nio"),
+diff --git a/conformance/everything-server/Tasks.swift b/conformance/everything-server/Tasks.swift
+index 8ea5472..00d44c2 100644
+--- a/conformance/everything-server/Tasks.swift
++++ b/conformance/everything-server/Tasks.swift
+@@ -1,3 +1,4 @@
++import Foundation
+ import MCP
+ 
+ // SEP-2663 fixtures: the tools of the `tasks-*` scenarios.
+@@ -6,7 +7,25 @@ import MCP
+ /// session that created them, when there is one, which also lets
+ /// 2025-11-25 clients list their tasks. Callers without a session (stdio,
+ /// 2026-07-28) share one principal: a caller without one gets no tasks.
++/// Local experiment: the tasks scenarios against SQLiteTaskStore (swift-mcp-extensions).
++let conformanceSQLiteStore: SQLiteTaskStore = {
++    final class Box: @unchecked Sendable { var store: SQLiteTaskStore? ; var error: (any Error)? }
++    let box = Box()
++    let done = DispatchSemaphore(value: 0)
++    let path = ProcessInfo.processInfo.environment["MCP_TASK_DB"]
++        ?? FileManager.default.temporaryDirectory.appendingPathComponent("conformance-tasks-\(getpid()).sqlite").path
++    Task.detached {
++        do { box.store = try await SQLiteTaskStore.open(path: path) } catch { box.error = error }
++        done.signal()
++    }
++    done.wait()
++    guard let store = box.store else { fatalError("SQLiteTaskStore: \(String(describing: box.error))") }
++    FileHandle.standardError.write(Data("SQLiteTaskStore at \(path)\n".utf8))
++    return store
++}()
++
+ let conformanceTasks = TaskManager(
++    store: conformanceSQLiteStore,
+     configuration: .init(pollInterval: .milliseconds(500)),
+     principal: PrincipalResolver { context in
+         context.httpRequest?.value(forHeader: HTTPHeaderName.sessionID) ?? "sessionless"
