@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        step: [schema-debug-serial, sqlite-debug-serial, all-release]
+        step: [url-probe, schema-debug-serial, sqlite-debug-serial]
     steps:
       - uses: actions/checkout@v7
       - name: Select Xcode 26
@@ -26,7 +26,16 @@ jobs:
           case "${{ matrix.step }}" in
             schema-debug-serial) swift test --force-resolved-versions --no-parallel --filter MCPSchemaValidationTests ;;
             sqlite-debug-serial) swift test --force-resolved-versions --no-parallel --filter MCPTaskStoreSQLiteTests ;;
-            all-release) swift test --force-resolved-versions -c release -Xswiftc -enable-testing ;;
+            url-probe)
+              cat > /tmp/probe.swift <<'SWIFT'
+              import Foundation
+              for (rel, base) in [("#/$defs/city", "urn:swift-json:root"), ("#/$defs/city", "https://example.com/root"),
+                                  ("#x", "urn:swift-json:root"), ("other", "urn:swift-json:root")] {
+                  let url = URL(string: rel, relativeTo: URL(string: base))
+                  print(rel, "|", base, "->", url?.absoluteURL.absoluteString ?? "nil", "scheme:", url?.absoluteURL.scheme ?? "nil")
+              }
+              SWIFT
+              swift /tmp/probe.swift ;;
           esac
       - name: Crash reports
         if: always()
