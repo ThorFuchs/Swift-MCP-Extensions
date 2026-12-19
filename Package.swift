@@ -18,6 +18,7 @@ let package = Package(
         .library(name: "MCPTaskStoreSQLite", targets: ["MCPTaskStoreSQLite"]),
         .library(name: "MCPHTTPEndpoint", targets: ["MCPHTTPEndpoint"]),
         .library(name: "MCPHummingbird", targets: ["MCPHummingbird"]),
+        .library(name: "MCPAsyncHTTPClientTransport", targets: ["MCPAsyncHTTPClientTransport"]),
     ],
     traits: [
         .trait(
@@ -34,6 +35,7 @@ let package = Package(
         .package(url: "https://github.com/swift-server/swift-service-lifecycle.git", .upToNextMajor(from: "2.6.0")),
         .package(url: "https://github.com/apple/swift-log.git", .upToNextMajor(from: "1.6.0")),
         .package(url: "https://github.com/apple/swift-http-types.git", .upToNextMajor(from: "1.3.0")),
+        .package(url: "https://github.com/swift-server/async-http-client.git", .upToNextMajor(from: "1.37.1")),
     ],
     targets: [
         .target(
@@ -62,6 +64,34 @@ let package = Package(
                 .product(name: "ServiceLifecycle", package: "swift-service-lifecycle"),
                 .product(name: "Logging", package: "swift-log"),
                 .product(name: "HTTPTypes", package: "swift-http-types"),
+            ],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .target(
+            name: "MCPAsyncHTTPClientTransport",
+            dependencies: [
+                .product(name: "MCP", package: "swift-sdk"),
+                .product(name: "AsyncHTTPClient", package: "async-http-client"),
+                .product(name: "NIOCore", package: "swift-nio"),
+                .product(name: "NIOHTTP1", package: "swift-nio"),
+                .product(name: "Logging", package: "swift-log"),
+            ],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "MCPAsyncHTTPClientTransportTests",
+            dependencies: [
+                "MCPAsyncHTTPClientTransport",
+                "MCPHummingbird",
+                "MCPHTTPEndpoint",
+                .product(name: "MCP", package: "swift-sdk"),
+                .product(name: "AsyncHTTPClient", package: "async-http-client"),
+                .product(name: "Hummingbird", package: "hummingbird"),
+                .product(name: "HummingbirdCore", package: "hummingbird"),
+                .product(name: "NIOCore", package: "swift-nio"),
+                .product(name: "NIOHTTP1", package: "swift-nio"),
+                .product(name: "ServiceLifecycle", package: "swift-service-lifecycle"),
+                .product(name: "Logging", package: "swift-log"),
             ],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
