@@ -9,4 +9,3 @@ builder:
         - MCPObservability
         - MCPServiceLifecycle
         - MCPTaskStoreSQLite
-      swift_version: "6.4"

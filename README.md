@@ -2,13 +2,25 @@
 
 [![CI](https://github.com/ThorFuchs/Swift-MCP-Extensions/actions/workflows/ci.yml/badge.svg)](https://github.com/ThorFuchs/Swift-MCP-Extensions/actions/workflows/ci.yml)
 [![Official conformance](https://github.com/ThorFuchs/Swift-MCP-Extensions/actions/workflows/conformance.yml/badge.svg)](https://github.com/ThorFuchs/Swift-MCP-Extensions/actions/workflows/conformance.yml)
+[![Swift versions](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2FThorFuchs%2FSwift-MCP-Extensions%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/ThorFuchs/Swift-MCP-Extensions)
+[![Platforms](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2FThorFuchs%2FSwift-MCP-Extensions%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/ThorFuchs/Swift-MCP-Extensions)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
 Add-ons for the official [MCP Swift SDK](https://github.com/modelcontextprotocol/swift-sdk)
 (`MCP`, 1.x). Each add-on is its own library product, plugs into one of the SDK's
 public extension points, and depends on nothing it does not need.
 
-These packages replace the matching parts of an earlier standalone SDK
-(Swift-MCP-SDK), which is retired in favour of the official SDK.
+## Relationship to the official SDK
+
+This is an independent, community-maintained package; it is not part of the
+Model Context Protocol project. It builds only on the official SDK's public
+API, never forks or re-exports its types, and follows its major version. Where
+an add-on fills a gap the official SDK plans to close (request middleware in
+SEP-3371, schema validation in SEP-1613), we would rather see the code move
+upstream than keep a parallel implementation, and will help port it.
+
+The add-ons grew out of an earlier standalone Swift SDK (Swift-MCP-SDK), which
+is retired in favour of the official one.
 
 ## Products
 
@@ -22,9 +34,12 @@ These packages replace the matching parts of an earlier standalone SDK
 | `MCPObservability` | `TransportWrapper` (OpenTelemetry MCP spans and metrics) | |
 | `MCPSchemaValidation` | `addTool` / `callTool`: tool input and output validation | engine: Swift 6.4, trait `JSONSchema` |
 
-Every product has a DocC catalog with getting-started and behaviour guides;
-build them with `Scripts/docs.sh`. Changes are listed in
-[CHANGELOG.md](CHANGELOG.md).
+Every product has a DocC catalog with getting-started and behaviour guides,
+published on the [Swift Package Index](https://swiftpackageindex.com/ThorFuchs/Swift-MCP-Extensions) and built locally with
+`Scripts/docs.sh`. The Swift Package Index builds documentation without
+package traits, so it shows `MCPTaskStoreSQLite`'s guides but not its API and
+leaves out `SwiftJSONSchemaValidator`; `Scripts/docs.sh` on Swift 6.4 builds
+both. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Requirements
 

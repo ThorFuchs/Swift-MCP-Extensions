@@ -29,6 +29,10 @@ behind the opt-in `SQLite` package trait:
 .product(name: "MCPTaskStoreSQLite", package: "Swift-MCP-Extensions"),
 ```
 
+> Note: The store's API exists only with the `SQLite` trait. Documentation
+> built without it, such as on the Swift Package Index, shows these articles
+> but no symbols; build the full reference with `Scripts/docs.sh` on Swift 6.4.
+
 The official conformance suite's server legs pass with the official
 everything-server keeping its tasks in this store.
 
