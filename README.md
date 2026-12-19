@@ -126,8 +126,14 @@ try await client.connect(transport: transport)
 - Without an `httpClient` argument the transport creates a client that never
   follows redirects and shuts it down at `disconnect()`. A client you pass stays
   yours, with its own redirect setting.
+- Time spent in the authorizer (an interactive sign-in) is reported per request,
+  so `Client` timeouts leave it out, as with the official transport.
 - Not covered: per-request tracking inside JSON-RPC batches, and the official
   transport's `requestModifier` (use `Configuration.headers`).
+
+The DocC catalog covers getting started, authorization, the wire behaviour of
+each protocol revision and migrating from `HTTPClientTransport`; build it with
+`Scripts/docs.sh`.
 
 The official client conformance suite passes with this transport in place of
 `HTTPClientTransport` in its `everything-client`: default, 2025-11-25 and
@@ -147,6 +153,7 @@ The official client conformance suite passes with this transport in place of
 ```bash
 swift test                  # Swift 6.2 or later
 swift test --traits SQLite  # Swift 6.4: adds the SQLite store's tests
+Scripts/docs.sh             # DocC for MCPAsyncHTTPClientTransport, warnings as errors
 # TLSCloseTests need python3 (MCP_TEST_PYTHON to override); they are skipped without it.
 # The official conformance suite's server legs, with tasks kept in SQLite:
 Scripts/conformance/run-official-conformance.sh 1.0.0
