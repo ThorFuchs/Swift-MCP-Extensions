@@ -22,9 +22,18 @@ public struct ToolValidationPolicy: Sendable, Hashable {
         case toolError
     }
 
+    /// What the client gets when arguments do not match the `inputSchema`.
+    /// Default ``ArgumentFailure/toolError``.
     public var onInvalidArguments: ArgumentFailure
+    /// What the client gets when a result does not match the `outputSchema`.
+    /// Default ``ResultFailure/internalError``.
     public var onInvalidResult: ResultFailure
 
+    /// Creates a policy.
+    ///
+    /// - Parameters:
+    ///   - onInvalidArguments: See ``onInvalidArguments``.
+    ///   - onInvalidResult: See ``onInvalidResult``.
     public init(onInvalidArguments: ArgumentFailure = .toolError, onInvalidResult: ResultFailure = .internalError) {
         self.onInvalidArguments = onInvalidArguments
         self.onInvalidResult = onInvalidResult

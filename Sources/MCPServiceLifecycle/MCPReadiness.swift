@@ -22,6 +22,7 @@ public final class MCPReadiness: Sendable {
         /// The run ended with an error.
         case failed
 
+        /// The state's name, such as `ready`.
         public var description: String {
             switch self {
             case .idle: "idle"

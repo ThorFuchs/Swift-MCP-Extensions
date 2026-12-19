@@ -5,14 +5,14 @@ import Foundation
 import MCP
 import SQLiteSwift
 
-/// A durable ``MCP/TaskStore`` in one SQLite file.
+/// A durable `TaskStore` in one SQLite file.
 ///
 /// Give it to a `TaskManager` (`TaskManager(store: store)`) to keep tasks across
 /// restarts. Every write returns only after `COMMIT` succeeded with `synchronous=FULL`
 /// (and `F_FULLFSYNC` on Apple platforms by default), so a task the server has
 /// reported to a client survives a crash or power loss.
 ///
-/// Each task is stored as the official ``MCP/TaskRecord`` encoding (its `Codable`
+/// Each task is stored as the official `TaskRecord` encoding (its `Codable`
 /// form, whose keys the SDK keeps stable across releases), next to the columns the
 /// store queries: identifier, owner, status, creation and expiry time.
 ///

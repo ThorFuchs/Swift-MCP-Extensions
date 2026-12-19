@@ -73,6 +73,72 @@ struct HummingbirdEndpointTests {
         #expect(await app.endpoint.activity.sessions == 0)
         try await app.shutdown()
     }
+
+    private static func card(endpointPath: String = "/mcp") throws -> ServerCardResponder {
+        try ServerCardResponder(
+            card: ServerCard(
+                name: "com.example/echo", version: "1.0.0", description: "Echoes text.",
+                remotes: [.init(type: .streamableHTTP, url: "https://example.com/mcp")]),
+            endpointPath: endpointPath)
+    }
+
+    private static func send(_ method: String, to url: URL, headers: [String: String] = [:]) async throws
+        -> (Data, HTTPURLResponse)
+    {
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        // No cache: on Apple platforms a cached GET would turn a 304 into a 200
+        // and answer HEAD with the cached body.
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        let session = URLSession(configuration: configuration)
+        defer { session.finishTasksAndInvalidate() }
+        let (data, response) = try await session.data(for: request)
+        return (data, try #require(response as? HTTPURLResponse))
+    }
+
+    @Test("The server card is served next to the endpoint, with caching and CORS")
+    func serverCard() async throws {
+        let app = try await RunningApp.start(serverCard: try Self.card())
+        let cardURL = app.url.appendingPathComponent("server-card")
+
+        let (body, response) = try await Self.send("GET", to: cardURL)
+        #expect(response.statusCode == 200)
+        #expect(response.value(forHTTPHeaderField: "Content-Type") == ServerCard.mediaType)
+        #expect(response.value(forHTTPHeaderField: "Access-Control-Allow-Origin") == "*")
+        let decoded = try JSONDecoder().decode(ServerCard.self, from: body)
+        #expect(decoded.name == "com.example/echo")
+        let etag = try #require(response.value(forHTTPHeaderField: "ETag"))
+
+        let (_, notModified) = try await Self.send("GET", to: cardURL, headers: ["If-None-Match": etag])
+        #expect(notModified.statusCode == 304)
+
+        let (headBody, head) = try await Self.send("HEAD", to: cardURL)
+        #expect(head.statusCode == 200)
+        #expect(headBody.isEmpty)
+
+        let (_, preflight) = try await Self.send("OPTIONS", to: cardURL)
+        #expect(preflight.statusCode == 204)
+        try await app.shutdown()
+    }
+
+    @Test("A card for another endpoint path is not served")
+    func serverCardForAnotherPath() async throws {
+        let app = try await RunningApp.start(serverCard: try Self.card(endpointPath: "/other"))
+        let (_, response) = try await Self.send("GET", to: app.url.appendingPathComponent("server-card"))
+        #expect(response.statusCode == 404)
+        try await app.shutdown()
+    }
+
+    @Test("Without a card, the card path is not routed")
+    func noServerCard() async throws {
+        let app = try await RunningApp.start()
+        let (_, response) = try await Self.send("GET", to: app.url.appendingPathComponent("server-card"))
+        #expect(response.statusCode == 404)
+        try await app.shutdown()
+    }
 }
 
 @Suite("MCPHTTPEndpoint routing")

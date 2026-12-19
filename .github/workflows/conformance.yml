@@ -1,0 +1,75 @@
+name: Official conformance
+
+# The official MCP conformance suite, run through the official SDK's own
+# fixtures with our add-ons swapped in: SQLiteTaskStore in the everything-server
+# (server legs) and AsyncHTTPClientTransport in the everything-client (client
+# legs). Default, 2025-11-25 and 2026-07-28 legs each.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Sources/MCPTaskStoreSQLite/**"
+      - "Sources/MCPAsyncHTTPClientTransport/**"
+      - "Scripts/conformance/**"
+      - "Package.resolved"
+      - ".github/workflows/conformance.yml"
+  pull_request:
+    paths:
+      - "Sources/MCPTaskStoreSQLite/**"
+      - "Sources/MCPAsyncHTTPClientTransport/**"
+      - "Scripts/conformance/**"
+      - ".github/workflows/conformance.yml"
+  schedule:
+    - cron: "17 4 * * 1"  # weekly, Monday 04:17 UTC: catches upstream suite changes
+  workflow_dispatch:
+    inputs:
+      official-ref:
+        description: modelcontextprotocol/swift-sdk tag, branch or commit
+        default: "1.0.0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conformance-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  OFFICIAL_REF: ${{ github.event.inputs.official-ref || '1.0.0' }}
+  NODE_VERSION: "24.12.0"
+
+jobs:
+  conformance:
+    name: ${{ matrix.leg }} legs (official ${{ github.event.inputs.official-ref || '1.0.0' }})
+    runs-on: ubuntu-24.04
+    container: swift:6.4.4-noble
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [server, client]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install git, python3, Node 24
+        run: |
+          apt-get update -q && apt-get install -y -q git python3 curl xz-utils
+          curl -fsSL "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-linux-x64.tar.xz" | tar -xJ -C /opt
+          echo "/opt/node-v$NODE_VERSION-linux-x64/bin" >> "$GITHUB_PATH"
+      - run: node --version && swift --version
+      - name: Server legs, tasks in SQLiteTaskStore
+        if: matrix.leg == 'server'
+        run: Scripts/conformance/run-official-conformance.sh "$OFFICIAL_REF"
+      - name: Client legs, everything-client on AsyncHTTPClientTransport
+        if: matrix.leg == 'client'
+        run: Scripts/conformance/run-official-client-conformance.sh "$OFFICIAL_REF"
+      - name: Keep results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conformance-${{ matrix.leg }}
+          path: |
+            .build/official-conformance/.build/conformance/
+            .build/official-client-conformance/.build/conformance/
+          if-no-files-found: ignore
+          retention-days: 30

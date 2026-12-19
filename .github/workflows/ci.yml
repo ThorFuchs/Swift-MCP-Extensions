@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux, Swift ${{ matrix.swift }}, ${{ matrix.config }}, traits ${{ matrix.traits || 'none' }}
+    runs-on: ubuntu-24.04
+    container: swift:${{ matrix.swift }}-noble
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 6.2 is the floor: the default (no-trait) build must work there.
+          - { swift: "6.2.3", config: debug, traits: "" }
+          - { swift: "6.2.3", config: release, traits: "" }
+          - { swift: "6.4.4", config: debug, traits: "" }
+          - { swift: "6.4.4", config: debug, traits: "SQLite" }
+          - { swift: "6.4.4", config: debug, traits: "JSONSchema" }
+          - { swift: "6.4.4", config: debug, traits: "SQLite,JSONSchema" }
+          - { swift: "6.4.4", config: release, traits: "SQLite,JSONSchema" }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install python3 (TLSCloseTests peer)
+        run: command -v python3 || (apt-get update -q && apt-get install -y -q python3)
+      - run: swift --version
+      - name: Build, no warnings in our targets
+        env:
+          TRAITS: ${{ matrix.traits }}
+        run: |
+          flags=(--force-resolved-versions); [ -n "$TRAITS" ] && flags+=(--traits "$TRAITS")
+          # Release builds need testability for the tests' @testable imports.
+          [ "${{ matrix.config }}" = release ] && flags+=(-Xswiftc -enable-testing)
+          sha256sum Package.resolved > /tmp/lock.sha256
+          swift build --build-tests -c ${{ matrix.config }} "${flags[@]}" 2>&1 | tee /tmp/build.log
+          # Diagnostics may carry colour codes, so match "warning:" anywhere after the location.
+          if grep -E "^$PWD/(Sources|Tests)/[^ ]+:[0-9]+:[0-9]+: .*warning:" /tmp/build.log; then
+            echo "::error::Compiler warnings in this package's targets"; exit 1
+          fi
+        shell: bash
+      - name: Test
+        env:
+          TRAITS: ${{ matrix.traits }}
+        run: |
+          flags=(--force-resolved-versions); [ -n "$TRAITS" ] && flags+=(--traits "$TRAITS")
+          # Release builds need testability for the tests' @testable imports.
+          [ "${{ matrix.config }}" = release ] && flags+=(-Xswiftc -enable-testing)
+          swift test -c ${{ matrix.config }} "${flags[@]}"
+        shell: bash
+      - name: Package.resolved unchanged
+        run: sha256sum -c /tmp/lock.sha256
+
+  macos:
+    name: macOS, Xcode 26, traits ${{ matrix.traits || 'none' }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        traits: [""]
+    steps:
+      - uses: actions/checkout@v5
+      # The image's default Xcode ships Swift 6.1; select the newest installed Xcode 26 (Swift 6.2+).
+      - name: Select Xcode 26
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app | grep -v -i beta | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+      - run: swift --version
+      - name: Test (no traits)
+        run: swift test --force-resolved-versions
+      # The SQLite and JSONSchema traits need Swift 6.4; run them when the
+      # selected Xcode ships it.
+      - name: Test (all traits, Swift 6.4 or later only)
+        run: |
+          minor=$(swift --version 2>&1 | sed -nE 's/.*Swift version ([0-9]+)\.([0-9]+).*/\1\2/p' | head -1)
+          if [ "${minor:-0}" -ge 64 ]; then
+            swift test --force-resolved-versions --traits SQLite,JSONSchema
+          else
+            echo "Swift $minor: traits need 6.4, skipped (covered on Linux)."
+          fi
+
+  docs:
+    name: Documentation (DocC, warnings as errors, every public symbol documented)
+    runs-on: ubuntu-24.04
+    container: swift:6.4.4-noble
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install python3
+        run: command -v python3 || (apt-get update -q && apt-get install -y -q python3)
+      - run: Scripts/docs.sh --all
+
+  coverage:
+    name: Coverage (every product at or above 90% of lines)
+    runs-on: ubuntu-24.04
+    container: swift:6.4.4-noble
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install python3
+        run: command -v python3 || (apt-get update -q && apt-get install -y -q python3)
+      - run: sha256sum Package.resolved > /tmp/lock.sha256
+      - run: Scripts/coverage.sh 90 -- --force-resolved-versions
+      - name: Package.resolved unchanged
+        run: sha256sum -c /tmp/lock.sha256

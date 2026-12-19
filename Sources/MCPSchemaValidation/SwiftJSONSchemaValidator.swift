@@ -27,6 +27,7 @@ public struct SwiftJSONSchemaValidator: ToolSchemaValidator {
         case generous
     }
 
+    /// How the validator compiles and checks schemas.
     public struct Options: Sendable {
         /// Bounds for compiling one schema.
         public var compileLimits: Limits
@@ -39,6 +40,14 @@ public struct SwiftJSONSchemaValidator: ToolSchemaValidator {
         /// Whether to report failing keywords (`basic` output) or only the verdict (`flag`).
         public var reportsIssues: Bool
 
+        /// Creates options.
+        ///
+        /// - Parameters:
+        ///   - compileLimits: See ``compileLimits``.
+        ///   - validationLimits: See ``validationLimits``.
+        ///   - assertsFormats: See ``assertsFormats``.
+        ///   - documents: See ``documents``.
+        ///   - reportsIssues: See ``reportsIssues``.
         public init(compileLimits: Limits = .balanced, validationLimits: Limits = .balanced,
                     assertsFormats: Bool = false, documents: [String: Value] = [:], reportsIssues: Bool = true) {
             self.compileLimits = compileLimits
@@ -49,6 +58,7 @@ public struct SwiftJSONSchemaValidator: ToolSchemaValidator {
         }
     }
 
+    /// The options the validator was created with.
     public let options: Options
     let compileLimits: JSONLimits
     let validationLimits: JSONLimits

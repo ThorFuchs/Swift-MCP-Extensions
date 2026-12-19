@@ -2,7 +2,7 @@
 import MCPHTTPEndpoint
 import ServiceLifecycle
 
-/// Runs an ``MCPHTTPEndpoint`` as a service: starts it when the service group
+/// Runs an `MCPHTTPEndpoint` as a service: starts it when the service group
 /// runs, and stops its servers and sessions on graceful shutdown.
 ///
 /// Add it to the Hummingbird application's `services`, so the endpoint is ready

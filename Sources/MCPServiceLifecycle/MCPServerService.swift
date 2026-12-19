@@ -75,6 +75,7 @@ public struct MCPServerService: Service, CustomStringConvertible {
         self.logger = logger
     }
 
+    /// The service's name in ServiceGroup logs: `MCPServerService`.
     public var description: String { "MCPServerService" }
 
     private enum Event: Sendable {

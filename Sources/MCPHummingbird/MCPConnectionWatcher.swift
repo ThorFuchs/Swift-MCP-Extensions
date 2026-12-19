@@ -8,11 +8,12 @@ import NIOCore
 /// Hummingbird lets clients half-close a connection, so a client that goes away
 /// in the middle of a server-sent event stream only ends the connection's input;
 /// the channel itself stays open until the server's next write fails. The
-/// builders ``HTTPServerBuilder/mcpHTTP1(configuration:)`` and
-/// ``HTTPServerBuilder/mcpTLS(tlsConfiguration:configuration:)`` add this handler,
-/// and ``RouterMethods/addMCPEndpoint(_:at:maximumBodyBytes:serverCard:)`` ends
+/// builders ``HummingbirdCore/HTTPServerBuilder/mcpHTTP1(configuration:)`` and
+/// ``HummingbirdCore/HTTPServerBuilder/mcpTLS(tlsConfiguration:configuration:)`` add this handler,
+/// and ``Hummingbird/RouterMethods/addMCPEndpoint(_:at:maximumBodyBytes:serverCard:)`` ends
 /// the stream as soon as it fires (with an ``MCPConnectionAwareRequestContext``).
 public final class MCPConnectionWatcher: ChannelInboundHandler, RemovableChannelHandler, @unchecked Sendable {
+    /// The watcher reads nothing; it passes every event on unchanged.
     public typealias InboundIn = NIOAny
     // Created in handlerAdded on the channel's event loop; completed there.
     private var promise: EventLoopPromise<Void>?
@@ -23,19 +24,25 @@ public final class MCPConnectionWatcher: ChannelInboundHandler, RemovableChannel
     /// Completes when the connection's input ends or the connection closes.
     var ended: EventLoopFuture<Void>? { promise?.futureResult }
 
+    /// Prepares the watcher's future on the connection's event loop.
     public func handlerAdded(context: ChannelHandlerContext) {
         promise = context.eventLoop.makePromise()
     }
 
+    /// Completes the watcher's future: the connection is being torn down.
     public func handlerRemoved(context: ChannelHandlerContext) {
         promise?.succeed()
     }
 
+    /// Completes the watcher's future when the client's input ends
+    /// (`ChannelEvent.inputClosed`), then passes the event on.
     public func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
         if let event = event as? ChannelEvent, event == .inputClosed { promise?.succeed() }
         context.fireUserInboundEventTriggered(event)
     }
 
+    /// Completes the watcher's future when the connection closes, then passes
+    /// the event on.
     public func channelInactive(context: ChannelHandlerContext) {
         promise?.succeed()
         context.fireChannelInactive()

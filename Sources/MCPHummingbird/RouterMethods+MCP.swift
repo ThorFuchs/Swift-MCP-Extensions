@@ -27,8 +27,8 @@ extension RouterMethods {
     /// Add ``MCPEndpointService`` to the application's services so the endpoint
     /// starts with it and its sessions stop on graceful shutdown. Use
     /// ``MCPRequestContext`` (or another ``MCPConnectionAwareRequestContext``) and
-    /// ``HTTPServerBuilder/mcpHTTP1(configuration:)`` or
-    /// ``HTTPServerBuilder/mcpTLS(tlsConfiguration:configuration:)``, so a stream
+    /// ``HummingbirdCore/HTTPServerBuilder/mcpHTTP1(configuration:)`` or
+    /// ``HummingbirdCore/HTTPServerBuilder/mcpTLS(tlsConfiguration:configuration:)``, so a stream
     /// ends as soon as its client goes away.
     ///
     /// - Parameters:
