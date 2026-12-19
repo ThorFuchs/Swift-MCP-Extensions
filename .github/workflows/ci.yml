@@ -41,6 +41,8 @@ jobs:
           TRAITS: ${{ matrix.traits }}
         run: |
           flags=(--force-resolved-versions); [ -n "$TRAITS" ] && flags+=(--traits "$TRAITS")
+          # Release builds need testability for the tests' @testable imports.
+          [ "${{ matrix.config }}" = release ] && flags+=(-Xswiftc -enable-testing)
           sha256sum Package.resolved > /tmp/lock.sha256
           swift build --build-tests -c ${{ matrix.config }} "${flags[@]}" 2>&1 | tee /tmp/build.log
           # Diagnostics may carry colour codes, so match "warning:" anywhere after the location.
@@ -53,6 +55,8 @@ jobs:
           TRAITS: ${{ matrix.traits }}
         run: |
           flags=(--force-resolved-versions); [ -n "$TRAITS" ] && flags+=(--traits "$TRAITS")
+          # Release builds need testability for the tests' @testable imports.
+          [ "${{ matrix.config }}" = release ] && flags+=(-Xswiftc -enable-testing)
           swift test -c ${{ matrix.config }} "${flags[@]}"
         shell: bash
       - name: Package.resolved unchanged

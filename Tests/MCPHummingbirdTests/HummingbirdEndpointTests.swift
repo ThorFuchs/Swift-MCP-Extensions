@@ -88,7 +88,14 @@ struct HummingbirdEndpointTests {
         var request = URLRequest(url: url)
         request.httpMethod = method
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
-        let (data, response) = try await URLSession.shared.data(for: request)
+        // No cache: on Apple platforms a cached GET would turn a 304 into a 200
+        // and answer HEAD with the cached body.
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        let session = URLSession(configuration: configuration)
+        defer { session.finishTasksAndInvalidate() }
+        let (data, response) = try await session.data(for: request)
         return (data, try #require(response as? HTTPURLResponse))
     }
 
