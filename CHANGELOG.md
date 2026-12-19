@@ -8,7 +8,9 @@ version does.
 
 ## [Unreleased]
 
-First release candidate: seven add-on products for the official MCP Swift SDK
+## [0.1.0] - 2026-12-19
+
+First release: seven add-on products for the official MCP Swift SDK
 (`MCP` 1.0.0 up to the next major version). Swift 6.2 is the floor; two
 products' engines need Swift 6.4 and sit behind opt-in package traits.
 
@@ -48,3 +50,6 @@ products' engines need Swift 6.4 and sit behind opt-in package traits.
   conformance suite's server and client legs with the add-ons swapped in.
 - Contributor, security and conduct policies; issue and pull request
   templates; release and repository-settings guides.
+
+[Unreleased]: https://github.com/ThorFuchs/Swift-MCP-Extensions/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/ThorFuchs/Swift-MCP-Extensions/releases/tag/0.1.0
