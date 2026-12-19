@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-// Built only with the `SQLite` package trait.
-#if SQLite
 import Foundation
 import MCP
 import SQLiteSwift
@@ -565,4 +563,3 @@ public struct SQLiteTaskStoreError: Error, Hashable, Sendable, CustomStringConve
         hasher.combine(taskID)
     }
 }
-#endif

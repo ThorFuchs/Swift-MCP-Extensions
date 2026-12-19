@@ -21,7 +21,7 @@ help move code upstream when the maintainers want it.
 - Each heavy dependency lives in exactly one product.
 - No JSON library other than `MCP.Value` appears in a public signature.
 - Swift 6.2 is the floor. A dependency that needs a newer toolchain goes behind
-  an opt-in package trait (see `SQLite` and `JSONSchema` in `Package.swift`), so
+  an opt-in package trait (see `JSONSchema` in `Package.swift`), so
   a 6.2 consumer never loads it.
 - Swift 6 language mode, strict concurrency, no `@unchecked Sendable` without a
   comment that says why it is safe.
@@ -49,7 +49,7 @@ Every pull request keeps these true; CI checks the first four.
 
 ```bash
 swift test                                   # Swift 6.2 or later
-swift test --traits SQLite,JSONSchema        # Swift 6.4: everything
+swift test --traits JSONSchema               # Swift 6.4: everything
 Scripts/docs.sh --all                        # DocC for every product, warnings as errors
 Scripts/coverage.sh                          # per-product line coverage
 Scripts/api-breakage.sh                      # public API breaks against the last tag

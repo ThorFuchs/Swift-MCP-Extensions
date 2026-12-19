@@ -26,7 +26,7 @@ is retired in favour of the official one.
 
 | Product | Extension point | Needs |
 |---|---|---|
-| `MCPTaskStoreSQLite` | `TaskStore`: durable tasks in SQLite | Swift 6.4, trait `SQLite` |
+| `MCPTaskStoreSQLite` | `TaskStore`: durable tasks in SQLite | |
 | `MCPHTTPEndpoint` | `HTTPServerTransport` routing (both eras on one path) | |
 | `MCPHummingbird` | Hummingbird 2 hosting, HTTPS | |
 | `MCPAsyncHTTPClientTransport` | `Transport` (Streamable HTTP client on AsyncHTTPClient) | |
@@ -37,14 +37,12 @@ is retired in favour of the official one.
 Every product has a DocC catalog with getting-started and behaviour guides,
 published on the [Swift Package Index](https://swiftpackageindex.com/ThorFuchs/Swift-MCP-Extensions) and built locally with
 `Scripts/docs.sh`. The Swift Package Index builds documentation without
-package traits, so it shows `MCPTaskStoreSQLite`'s guides but not its API and
-leaves out `SwiftJSONSchemaValidator`; `Scripts/docs.sh` on Swift 6.4 builds
-both. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+package traits, so it leaves out `SwiftJSONSchemaValidator`; `Scripts/docs.sh`
+on Swift 6.4 includes it. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Requirements
 
 - Swift 6.2 or later, the same floor as the official SDK.
-- `MCPTaskStoreSQLite` only: Swift 6.4 and the `SQLite` package trait (below).
 - `SwiftJSONSchemaValidator` in `MCPSchemaValidation` only: Swift 6.4 and the
   `JSONSchema` package trait (below).
 - macOS 15, iOS 18 or Linux.
@@ -72,15 +70,9 @@ Only the products you name are built; each brings only its own dependencies.
 ## MCPTaskStoreSQLite
 
 A durable task store for `TaskManager`: tasks survive restarts and crashes.
-It is built on Swift-SQLite, which needs Swift 6.4, so it is opt-in. Enable
-the `SQLite` trait where you depend on this package; without it, SwiftPM never
-loads Swift-SQLite and the other products build on Swift 6.2:
-
-```swift
-.package(url: "https://github.com/ThorFuchs/Swift-MCP-Extensions.git", from: "0.1.0", traits: ["SQLite"]),
-// ...
-.product(name: "MCPTaskStoreSQLite", package: "Swift-MCP-Extensions"),
-```
+It is built on [Swift-SQLite](https://github.com/ThorFuchs/Swift-SQLite) 1.7
+or later, which, like every product here, builds on Swift 6.2. None of
+Swift-SQLite's types are part of this package's API.
 
 ```swift
 import MCP
@@ -350,7 +342,7 @@ try await group.run()
 
 ```bash
 swift test                               # Swift 6.2 or later
-swift test --traits SQLite,JSONSchema    # Swift 6.4: adds the SQLite store and SwiftJSONSchemaValidator
+swift test --traits JSONSchema           # Swift 6.4: adds SwiftJSONSchemaValidator
 Scripts/docs.sh                          # DocC for every product, warnings as errors, all public symbols documented
 Scripts/coverage.sh                      # line coverage per product; fails below 90%
 # TLSCloseTests need python3 (MCP_TEST_PYTHON to override); they are skipped without it.

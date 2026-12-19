@@ -30,8 +30,8 @@ All on the commit to be tagged:
    breaking change against the previous tag is intended and listed in
    `CHANGELOG.md`. From 1.0 on, a breaking change needs a new major version.
 6. A 6.2 consumer check: a scratch package on Swift 6.2.3 that depends on the
-   tag candidate by revision, with no traits, resolves without Swift-SQLite and
-   Swift-JSON and builds every product but `MCPTaskStoreSQLite`.
+   tag candidate by revision, with no traits, resolves without Swift-JSON and
+   builds every product.
 7. `CHANGELOG.md`: move "Unreleased" to the new version with today's date and
    add the compare link.
 8. README: dependency snippets name the new version.

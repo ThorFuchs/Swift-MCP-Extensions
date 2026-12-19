@@ -33,7 +33,7 @@ under **Settings**; this page records what they should be and why.
    bot opens the pull request to the package list.
 3. After the first build, check the compatibility matrix and the
    documentation of each target listed in `.spi.yml`. The index builds
-   without package traits, so `MCPTaskStoreSQLite` shows articles only.
+   without package traits, so `SwiftJSONSchemaValidator` is left out.
 
 ## Branch protection for `main` (ruleset)
 
@@ -49,10 +49,8 @@ branch:
   - `Linux, Swift 6.2.3, debug, traits none`
   - `Linux, Swift 6.2.3, release, traits none`
   - `Linux, Swift 6.4.4, debug, traits none`
-  - `Linux, Swift 6.4.4, debug, traits SQLite`
   - `Linux, Swift 6.4.4, debug, traits JSONSchema`
-  - `Linux, Swift 6.4.4, debug, traits SQLite,JSONSchema`
-  - `Linux, Swift 6.4.4, release, traits SQLite,JSONSchema`
+  - `Linux, Swift 6.4.4, release, traits JSONSchema`
   - `macOS, Xcode 26, traits none`
   - `Documentation (DocC, warnings as errors, every public symbol documented)`
   - `Coverage (every product at or above 90% of lines)`

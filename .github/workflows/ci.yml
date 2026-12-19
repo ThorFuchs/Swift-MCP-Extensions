@@ -27,10 +27,8 @@ jobs:
           - { swift: "6.2.3", config: debug, traits: "" }
           - { swift: "6.2.3", config: release, traits: "" }
           - { swift: "6.4.4", config: debug, traits: "" }
-          - { swift: "6.4.4", config: debug, traits: "SQLite" }
           - { swift: "6.4.4", config: debug, traits: "JSONSchema" }
-          - { swift: "6.4.4", config: debug, traits: "SQLite,JSONSchema" }
-          - { swift: "6.4.4", config: release, traits: "SQLite,JSONSchema" }
+          - { swift: "6.4.4", config: release, traits: "JSONSchema" }
     steps:
       - uses: actions/checkout@v7
       - name: Install python3 (TLSCloseTests peer)
@@ -80,13 +78,13 @@ jobs:
       - run: swift --version
       - name: Test (no traits)
         run: swift test --force-resolved-versions
-      # The SQLite and JSONSchema traits need Swift 6.4; run them when the
-      # selected Xcode ships it.
-      - name: Test (all traits, Swift 6.4 or later only)
+      # The JSONSchema trait needs Swift 6.4; run it when the selected Xcode
+      # ships it.
+      - name: Test (JSONSchema trait, Swift 6.4 or later only)
         run: |
           minor=$(swift --version 2>&1 | sed -nE 's/.*Swift version ([0-9]+)\.([0-9]+).*/\1\2/p' | head -1)
           if [ "${minor:-0}" -ge 64 ]; then
-            swift test --force-resolved-versions --traits SQLite,JSONSchema
+            swift test --force-resolved-versions --traits JSONSchema
           else
             echo "Swift $minor: traits need 6.4, skipped (covered on Linux)."
           fi

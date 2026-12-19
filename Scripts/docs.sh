@@ -7,9 +7,8 @@
 #
 # Usage: Scripts/docs.sh [target | --all] [output-dir]
 #   target      default: --all
-#   --all       every product; MCPTaskStoreSQLite and SwiftJSONSchemaValidator
-#               need Swift 6.4 and are built with the SQLite and JSONSchema traits
-#               when the toolchain is 6.4 or later, and skipped otherwise
+#   --all       every product; SwiftJSONSchemaValidator needs Swift 6.4 and is
+#               built with the JSONSchema trait when the toolchain is 6.4 or later
 #   output-dir  default: .build/docs/<target>.doccarchive (one target only)
 #
 # Set DOCS_HOSTING_BASE_PATH to build archives for static hosting
@@ -24,15 +23,11 @@ all_targets=(MCPHTTPEndpoint MCPHummingbird MCPAsyncHTTPClientTransport MCPSchem
 swift_minor=$(swift --version 2>/dev/null | sed -nE 's/.*Swift version ([0-9]+)\.([0-9]+).*/\1\2/p' | head -1)
 traits=()
 if [ "${swift_minor:-0}" -ge 64 ]; then
-  traits=(--traits SQLite,JSONSchema)
+  traits=(--traits JSONSchema)
 fi
 
 build_one() {
   local target=$1 output=$2
-  if [ "$target" = MCPTaskStoreSQLite ] && [ ${#traits[@]} -eq 0 ]; then
-    echo "Skipping $target: needs Swift 6.4 and the SQLite trait."
-    return 0
-  fi
   local symbols=$root/.build/docs/symbol-graphs/$target
   rm -rf "$symbols" && mkdir -p "$symbols" || return 1
   # The compiler writes symbol graphs only when it compiles the module, so make
