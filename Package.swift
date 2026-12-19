@@ -12,10 +12,18 @@ let package = Package(
     platforms: [.macOS(.v15), .iOS(.v18)],
     products: [
         .library(name: "MCPTaskStoreSQLite", targets: ["MCPTaskStoreSQLite"]),
+        .library(name: "MCPHTTPEndpoint", targets: ["MCPHTTPEndpoint"]),
+        .library(name: "MCPHummingbird", targets: ["MCPHummingbird"]),
     ],
     dependencies: [
         .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", .upToNextMajor(from: "1.0.0")),
         .package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", .upToNextMajor(from: "1.6.0")),
+        .package(url: "https://github.com/hummingbird-project/hummingbird.git", .upToNextMajor(from: "2.29.0")),
+        .package(url: "https://github.com/apple/swift-nio.git", .upToNextMajor(from: "2.105.2")),
+        .package(url: "https://github.com/apple/swift-nio-ssl.git", .upToNextMajor(from: "2.39.1")),
+        .package(url: "https://github.com/swift-server/swift-service-lifecycle.git", .upToNextMajor(from: "2.6.0")),
+        .package(url: "https://github.com/apple/swift-log.git", .upToNextMajor(from: "1.6.0")),
+        .package(url: "https://github.com/apple/swift-http-types.git", .upToNextMajor(from: "1.3.0")),
     ],
     targets: [
         .target(
@@ -24,6 +32,45 @@ let package = Package(
                 .product(name: "MCP", package: "swift-sdk"),
                 .product(name: "SQLiteSwift", package: "Swift-SQLite"),
             ],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .target(
+            name: "MCPHTTPEndpoint",
+            dependencies: [.product(name: "MCP", package: "swift-sdk")],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .target(
+            name: "MCPHummingbird",
+            dependencies: [
+                "MCPHTTPEndpoint",
+                .product(name: "MCP", package: "swift-sdk"),
+                .product(name: "Hummingbird", package: "hummingbird"),
+                .product(name: "HummingbirdCore", package: "hummingbird"),
+                .product(name: "HummingbirdTLS", package: "hummingbird"),
+                .product(name: "NIOCore", package: "swift-nio"),
+                .product(name: "NIOSSL", package: "swift-nio-ssl"),
+                .product(name: "ServiceLifecycle", package: "swift-service-lifecycle"),
+                .product(name: "Logging", package: "swift-log"),
+                .product(name: "HTTPTypes", package: "swift-http-types"),
+            ],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "MCPHummingbirdTests",
+            dependencies: [
+                "MCPHummingbird",
+                "MCPHTTPEndpoint",
+                .product(name: "MCP", package: "swift-sdk"),
+                .product(name: "Hummingbird", package: "hummingbird"),
+                .product(name: "HummingbirdCore", package: "hummingbird"),
+                .product(name: "HummingbirdTLS", package: "hummingbird"),
+                .product(name: "NIOCore", package: "swift-nio"),
+                .product(name: "NIOPosix", package: "swift-nio"),
+                .product(name: "NIOSSL", package: "swift-nio-ssl"),
+                .product(name: "ServiceLifecycle", package: "swift-service-lifecycle"),
+                .product(name: "Logging", package: "swift-log"),
+            ],
+            resources: [.copy("Resources")],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(
