@@ -50,7 +50,7 @@ jobs:
       matrix:
         leg: [server, client]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install git, python3, Node 24
         run: |
           apt-get update -q && apt-get install -y -q git python3 curl xz-utils

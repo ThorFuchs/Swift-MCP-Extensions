@@ -32,25 +32,28 @@ jobs:
           - { swift: "6.4.4", config: debug, traits: "SQLite,JSONSchema" }
           - { swift: "6.4.4", config: release, traits: "SQLite,JSONSchema" }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install python3 (TLSCloseTests peer)
         run: command -v python3 || (apt-get update -q && apt-get install -y -q python3)
       - run: swift --version
       - name: Build, no warnings in our targets
+        env:
+          TRAITS: ${{ matrix.traits }}
         run: |
-          traits=${{ matrix.traits && format('--traits {0}', matrix.traits) || '' }}
+          flags=(--force-resolved-versions); [ -n "$TRAITS" ] && flags+=(--traits "$TRAITS")
           sha256sum Package.resolved > /tmp/lock.sha256
-          swift build --build-tests -c ${{ matrix.config }} --force-resolved-versions $traits 2>&1 | tee /tmp/build.log
-          test ${PIPESTATUS[0]} -eq 0
+          swift build --build-tests -c ${{ matrix.config }} "${flags[@]}" 2>&1 | tee /tmp/build.log
           # Diagnostics may carry colour codes, so match "warning:" anywhere after the location.
           if grep -E "^$PWD/(Sources|Tests)/[^ ]+:[0-9]+:[0-9]+: .*warning:" /tmp/build.log; then
             echo "::error::Compiler warnings in this package's targets"; exit 1
           fi
         shell: bash
       - name: Test
+        env:
+          TRAITS: ${{ matrix.traits }}
         run: |
-          traits=${{ matrix.traits && format('--traits {0}', matrix.traits) || '' }}
-          swift test -c ${{ matrix.config }} --force-resolved-versions $traits
+          flags=(--force-resolved-versions); [ -n "$TRAITS" ] && flags+=(--traits "$TRAITS")
+          swift test -c ${{ matrix.config }} "${flags[@]}"
         shell: bash
       - name: Package.resolved unchanged
         run: sha256sum -c /tmp/lock.sha256
@@ -64,7 +67,7 @@ jobs:
       matrix:
         traits: [""]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       # The image's default Xcode ships Swift 6.1; select the newest installed Xcode 26 (Swift 6.2+).
       - name: Select Xcode 26
         run: |
@@ -90,7 +93,7 @@ jobs:
     container: swift:6.4.4-noble
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install python3
         run: command -v python3 || (apt-get update -q && apt-get install -y -q python3)
       - run: Scripts/docs.sh --all
@@ -101,7 +104,10 @@ jobs:
     container: swift:6.4.4-noble
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install python3
         run: command -v python3 || (apt-get update -q && apt-get install -y -q python3)
+      - run: sha256sum Package.resolved > /tmp/lock.sha256
       - run: Scripts/coverage.sh 90 -- --force-resolved-versions
+      - name: Package.resolved unchanged
+        run: sha256sum -c /tmp/lock.sha256
