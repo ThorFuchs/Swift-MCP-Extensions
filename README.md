@@ -11,13 +11,13 @@ These packages replace the matching parts of our earlier standalone SDK
 
 | Product | Extension point | Status |
 |---|---|---|
-| `MCPTaskStoreSQLite` | `TaskStore` | Phase 1, ready for review |
-| `MCPHTTPEndpoint` | `HTTPServerTransport` routing (both eras on one path) | Phase 3, in review |
-| `MCPHummingbird` | Hummingbird 2 hosting, HTTPS | Phase 3, in review |
+| `MCPTaskStoreSQLite` | `TaskStore` | Merged |
+| `MCPHTTPEndpoint` | `HTTPServerTransport` routing (both eras on one path) | Merged |
+| `MCPHummingbird` | Hummingbird 2 hosting, HTTPS | Merged |
+| `MCPAsyncHTTPClientTransport` | `Transport` (Streamable HTTP client on AsyncHTTPClient) | In review |
 | `MCPServiceLifecycle` | `Server` start/stop | Planned |
 | `MCPObservability` | `TransportWrapper` | Planned |
 | `MCPSchemaValidation` | tool input/output validation | Planned |
-| `MCPAsyncHTTPClientTransport` | `Transport` | Planned |
 
 ## Requirements
 
@@ -96,6 +96,43 @@ try await app.runService()
   builder, shutdown with an open TLS stream takes about 0.1 s instead of 5 s;
   `TLSCloseTests` pins both.
 
+## MCPAsyncHTTPClientTransport
+
+A Streamable HTTP client transport on AsyncHTTPClient (SwiftNIO) instead of
+`URLSession`, for Linux services and apps that already run on NIO. It is a
+drop-in `Transport` for `MCP.Client` and serves both eras:
+
+```swift
+import MCP
+import MCPAsyncHTTPClientTransport
+
+let transport = AsyncHTTPClientTransport(
+    endpoint: URL(string: "https://example.com/mcp")!,
+    configuration: .init(authorizer: OAuthAuthorizer(configuration: oauth)))
+let client = Client(name: "my-client", version: "1.0.0")
+try await client.connect(transport: transport)
+```
+
+- 2026-07-28: one POST per message, `MCP-Protocol-Version` from the message's
+  `_meta`, and `Mcp-Method`/`Mcp-Name`/`Mcp-Param-*` from the client. Cancelling a
+  request closes its POST.
+- 2025-11-25 and earlier: the `initialize` reply's `Mcp-Session-Id` goes on every
+  later request; after `notifications/initialized` a GET stream receives
+  server-initiated messages and reconnects with `Last-Event-ID`; a response
+  stream that ends early is resumed the same way; `disconnect()` sends `DELETE`.
+- Authorization reuses the official `HTTPClientAuthorizer` (such as
+  `OAuthAuthorizer`) with its `401`/`403` retries. Its own discovery and token
+  requests still use `URLSession` (`Configuration.authorizationSession`).
+- Without an `httpClient` argument the transport creates a client that never
+  follows redirects and shuts it down at `disconnect()`. A client you pass stays
+  yours, with its own redirect setting.
+- Not covered: per-request tracking inside JSON-RPC batches, and the official
+  transport's `requestModifier` (use `Configuration.headers`).
+
+The official client conformance suite passes with this transport in place of
+`HTTPClientTransport` in its `everything-client`: default, 2025-11-25 and
+2026-07-28 legs, auth scenarios included.
+
 ## Rules for add-ons
 
 - Depend on the official `MCP` product within its major version; never fork or
@@ -113,11 +150,14 @@ swift test --traits SQLite  # Swift 6.4: adds the SQLite store's tests
 # TLSCloseTests need python3 (MCP_TEST_PYTHON to override); they are skipped without it.
 # The official conformance suite's server legs, with tasks kept in SQLite:
 Scripts/conformance/run-official-conformance.sh 1.0.0
+# Its client legs, with the everything-client on AsyncHTTPClientTransport:
+Scripts/conformance/run-official-client-conformance.sh 1.0.0
 ```
 
-The conformance script clones the official SDK at the given ref, patches its
-`everything-server` to use `SQLiteTaskStore`, and runs the default, 2025-11-25
-and 2026-07-28 server legs against the official baselines. It needs Node 24.
+The conformance scripts clone the official SDK at the given ref, swap in the
+add-on (`SQLiteTaskStore` in `everything-server`, `AsyncHTTPClientTransport` in
+`everything-client`), and run the default, 2025-11-25 and 2026-07-28 legs against
+the official baselines. They need Node 24.
 
 ## License
 
