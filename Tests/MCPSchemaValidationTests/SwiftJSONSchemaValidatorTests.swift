@@ -53,14 +53,23 @@ struct SwiftJSONSchemaValidatorTests {
         #expect(!(try compiled.validate(["city": "O"]).isValid))
     }
 
+    @Test("Limit presets map to Swift-JSON's limits and describe themselves")
+    func limitPresets() throws {
+        let presets: [SwiftJSONSchemaValidator.Limits] = [.conservative, .balanced, .generous]
+        #expect(presets.map(\.description) == ["conservative", "balanced", "generous"])
+        #expect(presets.map(\.json) == [JSONLimits.conservative, .balanced, .offline])
+        let validator = try SwiftJSONSchemaValidator(options: .init(compileLimits: .conservative, validationLimits: .generous))
+        #expect(validator.options.compileLimits == .conservative)
+    }
+
     @Test("A schema that declares another dialect is unusable, not silently reinterpreted")
     func otherDialect() {
         let tool = Tool(name: "legacy", inputSchema: ["$schema": "http://json-schema.org/draft-07/schema#", "type": "object"])
         do {
             _ = try ToolSchemaValidation(tool: tool, validator: engine)
             Issue.record("draft-07 must not compile as 2020-12")
-        } catch let ToolSchemaValidationError.unusableSchema(name, kind, _) {
-            #expect(name == "legacy" && kind == .input)
+        } catch let error as ToolSchemaValidationError where error.code == .unusableSchema {
+            #expect(error.tool == "legacy" && error.kind == .input && error.reason != nil)
         } catch { Issue.record("unexpected \(error)") }
         // The explicit 2020-12 dialect is accepted.
         #expect((try? engine.compile(["$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object"])) != nil)

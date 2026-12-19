@@ -35,6 +35,17 @@ These changes prepare the public API for 1.0; see "Migrating to 0.2.0" below.
   `recordTooLarge`, `invalidRecord`, `invalidOptions`, `storage`), a
   `message`, the `taskID` and the `underlying` error. Database failures are now
   `storage` errors instead of Swift-SQLite's `SQLiteError`.
+- `MCPHTTPEndpointError`, `MCPServiceLifecycleError` and
+  `ToolSchemaValidationError` are structs with an open `Code`, so later
+  releases can add failure modes without breaking a `switch`. The former case
+  names remain as static factories (`.alreadyStarted`, `.alreadyRun`,
+  `.endedBeforeReady(_:)`, `.invalidArguments(tool:issues:)`, ...), so creating
+  and comparing errors compiles unchanged; only pattern matching on cases
+  changes. `ToolSchemaValidationError` exposes `tool`, `kind`, `issues` and
+  `reason`; `MCPServiceLifecycleError` exposes `state`.
+- `MCPHTTPEndpoint.Eras` is now the struct `MCPHTTPEndpoint.ProtocolEras`,
+  with the same `.all`, `.statelessOnly` and `.handshakeOnly` values.
+- `SwiftJSONSchemaValidator.Limits` is a struct with the same three presets.
 
 ### Fixed
 
@@ -49,6 +60,10 @@ These changes prepare the public API for 1.0; see "Migrating to 0.2.0" below.
 | `SQLiteTaskStore.open(SQLiteConfiguration(path: p), options: o)` | `SQLiteTaskStore.open(path: p, options: o)` |
 | `catch SQLiteTaskStoreError.duplicateID(let id)` | `catch let error as SQLiteTaskStoreError where error.code == .duplicateID` (the id is `error.taskID`) |
 | `catch let error as SQLiteError` | `catch let error as SQLiteTaskStoreError where error.code == .storage` |
+| `catch ToolSchemaValidationError.invalidArguments(let tool, let issues)` | `catch let error as ToolSchemaValidationError where error.code == .invalidArguments` (then `error.tool`, `error.issues`) |
+| `case .endedBeforeReady(let state)` on `MCPServiceLifecycleError` | `error.code == .endedBeforeReady`, then `error.state` |
+| `MCPHTTPEndpoint.Eras` | `MCPHTTPEndpoint.ProtocolEras` |
+| `switch limits { case .balanced: ... }` | `if limits == .balanced { ... }` |
 
 ## [0.1.0] - 2026-12-19
 

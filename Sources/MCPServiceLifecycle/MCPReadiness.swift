@@ -128,11 +128,60 @@ public final class MCPReadiness: Sendable {
     }
 }
 
-/// Errors from ``MCPServerService`` and ``MCPReadiness``.
-public enum MCPServiceLifecycleError: Error, Hashable, Sendable {
-    /// ``MCPServerService/run()`` was called a second time. A service runs once;
-    /// make a new one, with a new transport, to serve again.
-    case alreadyRun
-    /// The run reached the given state without the server having been ready.
-    case endedBeforeReady(MCPReadiness.State)
+/// An error from ``MCPServerService`` or ``MCPReadiness``.
+///
+/// Match on ``code``; new codes can be added in a minor release, so a `switch` over
+/// codes needs a `default` branch.
+public struct MCPServiceLifecycleError: Error, Hashable, Sendable, CustomStringConvertible {
+    /// What went wrong.
+    public struct Code: Hashable, Sendable, CustomStringConvertible {
+        private enum Value: Hashable, Sendable { case alreadyRun, endedBeforeReady }
+        private let value: Value
+        private init(_ value: Value) { self.value = value }
+
+        /// ``MCPServerService/run()`` was called a second time. A service runs once;
+        /// make a new one, with a new transport, to serve again.
+        public static let alreadyRun = Code(.alreadyRun)
+        /// The run ended, in ``MCPServiceLifecycleError/state``, without the server
+        /// having been ready.
+        public static let endedBeforeReady = Code(.endedBeforeReady)
+
+        /// The code's name, such as `alreadyRun`.
+        public var description: String { "\(value)" }
+    }
+
+    /// What went wrong.
+    public var code: Code
+    /// A description for logs.
+    public var message: String
+    /// For ``Code/endedBeforeReady``, the state the run ended in.
+    public var state: MCPReadiness.State?
+
+    /// Creates an error.
+    ///
+    /// - Parameters:
+    ///   - code: What went wrong.
+    ///   - message: A description for logs.
+    ///   - state: The state the run ended in, if it matters.
+    public init(_ code: Code, _ message: String, state: MCPReadiness.State? = nil) {
+        self.code = code
+        self.message = message
+        self.state = state
+    }
+
+    /// ``MCPServerService/run()`` was called a second time.
+    public static var alreadyRun: Self {
+        Self(.alreadyRun, "The service already ran; make a new one to serve again")
+    }
+
+    /// The run reached `state` without the server having been ready.
+    ///
+    /// - Parameter state: The state the run ended in.
+    /// - Returns: An error with the code ``Code/endedBeforeReady``.
+    public static func endedBeforeReady(_ state: MCPReadiness.State) -> Self {
+        Self(.endedBeforeReady, "The run ended (\(state)) before the server was ready", state: state)
+    }
+
+    /// `code: message`.
+    public var description: String { "\(code): \(message)" }
 }

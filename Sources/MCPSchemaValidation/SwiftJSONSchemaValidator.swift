@@ -18,13 +18,23 @@ import MCP
 /// - `format` is an annotation unless ``Options/assertsFormats`` is set.
 public struct SwiftJSONSchemaValidator: ToolSchemaValidator {
     /// Bounds on the work and memory of one compile or one check.
-    public enum Limits: Sendable, Hashable {
+    ///
+    /// A struct rather than an enum so that later releases can add presets or
+    /// custom bounds without breaking callers.
+    public struct Limits: Sendable, Hashable, CustomStringConvertible {
+        enum Preset: Hashable, Sendable { case conservative, balanced, generous }
+        let preset: Preset
+        private init(_ preset: Preset) { self.preset = preset }
+
         /// For small schemas and instances from untrusted peers.
-        case conservative
+        public static let conservative = Limits(.conservative)
         /// The default for general use.
-        case balanced
+        public static let balanced = Limits(.balanced)
         /// Larger, still finite bounds for trusted offline work.
-        case generous
+        public static let generous = Limits(.generous)
+
+        /// The preset's name, such as `balanced`.
+        public var description: String { "\(preset)" }
     }
 
     /// How the validator compiles and checks schemas.
@@ -128,7 +138,7 @@ public struct SwiftJSONSchemaValidator: ToolSchemaValidator {
 
 extension SwiftJSONSchemaValidator.Limits {
     var json: JSONLimits {
-        switch self {
+        switch preset {
         case .conservative: .conservative
         case .balanced: .balanced
         case .generous: .offline
