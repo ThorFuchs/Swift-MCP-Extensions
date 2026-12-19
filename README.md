@@ -17,12 +17,14 @@ These packages replace the matching parts of our earlier standalone SDK
 | `MCPAsyncHTTPClientTransport` | `Transport` (Streamable HTTP client on AsyncHTTPClient) | In review |
 | `MCPServiceLifecycle` | `Server` start/stop | Planned |
 | `MCPObservability` | `TransportWrapper` (OpenTelemetry MCP spans and metrics) | In review |
-| `MCPSchemaValidation` | tool input/output validation | Planned |
+| `MCPSchemaValidation` | `addTool` / `callTool`: tool input and output validation | In review |
 
 ## Requirements
 
 - Swift 6.2 or later, the same floor as the official SDK.
 - `MCPTaskStoreSQLite` only: Swift 6.4 and the `SQLite` package trait (below).
+- `SwiftJSONSchemaValidator` in `MCPSchemaValidation` only: Swift 6.4 and the
+  `JSONSchema` package trait (below).
 - macOS 15, iOS 18 or Linux.
 - The official `MCP` package, 1.0.0 up to the next major version.
 
@@ -139,6 +141,69 @@ The official client conformance suite passes with this transport in place of
 `HTTPClientTransport` in its `everything-client`: default, 2025-11-25 and
 2026-07-28 legs, auth scenarios included.
 
+## MCPSchemaValidation
+
+The official SDK carries tool schemas as `Value` and does not check them
+(SEP-1613 is partial upstream). `MCPSchemaValidation` checks tool arguments
+against `inputSchema` and structured results against `outputSchema`, on the
+server and on the client. The engine is pluggable (`ToolSchemaValidator`). The
+`JSONSchema` trait adds `SwiftJSONSchemaValidator`, an offline Draft 2020-12
+engine on Swift-JSON, which needs Swift 6.4. Without the trait, SwiftPM never
+loads Swift-JSON, and the validation API builds on Swift 6.2 for an engine of
+your own.
+
+```swift
+.package(url: "https://github.com/ThorFuchs/Swift-MCP-Extensions.git", branch: "main", traits: ["JSONSchema"]),
+// ...
+.product(name: "MCPSchemaValidation", package: "Swift-MCP-Extensions"),
+```
+
+On the server, register the tool through the validating `addTool`:
+
+```swift
+import MCP
+import MCPSchemaValidation
+
+try await server.addTool(weatherTool, validatingWith: SwiftJSONSchemaValidator()) { arguments, context in
+    CallTool.Result(structuredContent: ["temperature": 18, "conditions": "cloudy"])
+}
+```
+
+- The schemas compile once, at registration; an unusable schema throws and
+  registers nothing.
+- Arguments that do not match never reach the handler. The client gets a tool
+  error result (`isError: true`) that names the failing keywords, as the
+  2025-11-25 specification asks, or with
+  `ToolValidationPolicy(onInvalidArguments: .invalidParams)` a JSON-RPC
+  `invalid params` error. Arguments the engine cannot evaluate within its
+  limits are refused the same way.
+- A successful result whose `structuredContent` is missing or does not match
+  the `outputSchema` becomes a JSON-RPC internal error, or a tool error with
+  `onInvalidResult: .toolError`. Error results, input requests and task
+  handles pass through unchecked.
+
+On the client, compile the listed tools once and call through the catalog:
+
+```swift
+let catalog = try ToolSchemaCatalog(tools: try await client.listTools().tools,
+                                    validator: SwiftJSONSchemaValidator())
+let result = try await client.callTool(name: "get_weather", arguments: ["city": "Berlin"],
+                                       validatingWith: catalog)
+```
+
+A result that does not match its `outputSchema` throws
+`ToolSchemaValidationError`. A tool whose schema the engine cannot compile
+(for instance one that declares draft-07) is left out of the catalog and
+called unchecked; `catalog.unusable` says why, and
+`onUnusableSchema: .fail` throws instead.
+
+`SwiftJSONSchemaValidator` reads schemas without `$schema` as Draft 2020-12,
+the MCP default, and refuses other dialects. `$ref` resolves inside the schema
+and against `Options.documents` only; nothing is fetched. Every compile and
+check runs under finite limits (`.conservative`, `.balanced`, `.generous`).
+`format` is an annotation unless `assertsFormats` is set. See
+[Docs/value-fidelity.md](Docs/value-fidelity.md) for how `Value` numbers reach
+the engine.
 ## MCPObservability
 
 `ObservedTransport` wraps any transport, on a server or a client, and records
@@ -198,6 +263,7 @@ try await server.start(transport: transport)
 ```bash
 swift test                  # Swift 6.2 or later
 swift test --traits SQLite  # Swift 6.4: adds the SQLite store's tests
+swift test --traits JSONSchema  # Swift 6.4: adds SwiftJSONSchemaValidator's tests
 Scripts/docs.sh             # DocC for MCPAsyncHTTPClientTransport, warnings as errors
 # TLSCloseTests need python3 (MCP_TEST_PYTHON to override); they are skipped without it.
 # The official conformance suite's server legs, with tasks kept in SQLite:
