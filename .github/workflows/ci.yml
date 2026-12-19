@@ -32,7 +32,7 @@ jobs:
           - { swift: "6.4.4", config: debug, traits: "SQLite,JSONSchema" }
           - { swift: "6.4.4", config: release, traits: "SQLite,JSONSchema" }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install python3 (TLSCloseTests peer)
         run: command -v python3 || (apt-get update -q && apt-get install -y -q python3)
       - run: swift --version
@@ -71,7 +71,7 @@ jobs:
       matrix:
         traits: [""]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # The image's default Xcode ships Swift 6.1; select the newest installed Xcode 26 (Swift 6.2+).
       - name: Select Xcode 26
         run: |
@@ -97,7 +97,7 @@ jobs:
     container: swift:6.4.4-noble
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install python3
         run: command -v python3 || (apt-get update -q && apt-get install -y -q python3)
       - run: Scripts/docs.sh --all
@@ -108,7 +108,7 @@ jobs:
     container: swift:6.4.4-noble
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install python3
         run: command -v python3 || (apt-get update -q && apt-get install -y -q python3)
       - run: sha256sum Package.resolved > /tmp/lock.sha256
