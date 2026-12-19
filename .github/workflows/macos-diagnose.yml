@@ -27,14 +27,11 @@ jobs:
             schema-debug-serial) swift test --force-resolved-versions --no-parallel --filter MCPSchemaValidationTests ;;
             sqlite-debug-serial) swift test --force-resolved-versions --no-parallel --filter MCPTaskStoreSQLiteTests ;;
             url-probe)
-              cat > /tmp/probe.swift <<'SWIFT'
-              import Foundation
-              for (rel, base) in [("#/$defs/city", "urn:swift-json:root"), ("#/$defs/city", "https://example.com/root"),
-                                  ("#x", "urn:swift-json:root"), ("other", "urn:swift-json:root")] {
-                  let url = URL(string: rel, relativeTo: URL(string: base))
-                  print(rel, "|", base, "->", url?.absoluteURL.absoluteString ?? "nil", "scheme:", url?.absoluteURL.scheme ?? "nil")
-              }
-              SWIFT
+              printf '%s\n' 'import Foundation' \
+                'for (rel, base) in [("#/$defs/city", "urn:swift-json:root"), ("#/$defs/city", "https://example.com/root"), ("#x", "urn:swift-json:root"), ("other", "urn:swift-json:root")] {' \
+                '    let url = URL(string: rel, relativeTo: URL(string: base))' \
+                '    print(rel, "|", base, "->", url?.absoluteURL.absoluteString ?? "nil", "scheme:", url?.absoluteURL.scheme ?? "nil")' \
+                '}' > /tmp/probe.swift
               swift /tmp/probe.swift ;;
           esac
       - name: Crash reports
