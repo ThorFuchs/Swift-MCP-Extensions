@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+// Built only with the `SQLite` package trait.
+#if SQLite
 import Foundation
 import MCP
 import Testing
@@ -110,3 +112,4 @@ struct TaskManagerIntegrationTests {
         await secondStore.close()
     }
 }
+#endif

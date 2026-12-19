@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+// Built only with the `SQLite` package trait.
+#if SQLite
 import Foundation
 import MCP
 import SQLiteSwift
@@ -469,3 +471,4 @@ public enum SQLiteTaskStoreError: Error, Hashable, Sendable {
     /// The options do not fit the database configuration.
     case invalidOptions(String)
 }
+#endif

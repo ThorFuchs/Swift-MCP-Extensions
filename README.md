@@ -21,13 +21,23 @@ These packages replace the matching parts of our earlier standalone SDK
 
 ## Requirements
 
-- Swift 6.4 or later (the SQLite store's dependency, Swift-SQLite, needs it).
+- Swift 6.2 or later, the same floor as the official SDK.
+- `MCPTaskStoreSQLite` only: Swift 6.4 and the `SQLite` package trait (below).
 - macOS 15, iOS 18 or Linux.
 - The official `MCP` package, 1.0.0 up to the next major version.
 
 ## MCPTaskStoreSQLite
 
 A durable task store for `TaskManager`: tasks survive restarts and crashes.
+It is built on Swift-SQLite, which needs Swift 6.4, so it is opt-in. Enable
+the `SQLite` trait where you depend on this package; without it, SwiftPM never
+loads Swift-SQLite and the other products build on Swift 6.2:
+
+```swift
+.package(url: "https://github.com/ThorFuchs/Swift-MCP-Extensions.git", branch: "main", traits: ["SQLite"]),
+// ...
+.product(name: "MCPTaskStoreSQLite", package: "Swift-MCP-Extensions"),
+```
 
 ```swift
 import MCP
@@ -98,7 +108,8 @@ try await app.runService()
 ## Testing
 
 ```bash
-swift test
+swift test                  # Swift 6.2 or later
+swift test --traits SQLite  # Swift 6.4: adds the SQLite store's tests
 # TLSCloseTests need python3 (MCP_TEST_PYTHON to override); they are skipped without it.
 # The official conformance suite's server legs, with tasks kept in SQLite:
 Scripts/conformance/run-official-conformance.sh 1.0.0
