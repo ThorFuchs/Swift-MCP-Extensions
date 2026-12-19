@@ -1,4 +1,4 @@
-// swift-tools-version: 6.4
+// swift-tools-version: 6.2
 // SPDX-License-Identifier: Apache-2.0
 import PackageDescription
 
@@ -7,23 +7,80 @@ import PackageDescription
 // Rules: every product depends on the official `MCP` product within its major
 // version; each heavy dependency lives in exactly one product; no product
 // re-exports official types.
+//
+// Swift 6.2 is the floor, as for the official SDK. Swift-SQLite needs Swift 6.4,
+// so `MCPTaskStoreSQLite` sits behind the opt-in `SQLite` trait: without it,
+// SwiftPM never loads Swift-SQLite and 6.2 toolchains build the other products.
 let package = Package(
     name: "swift-mcp-extensions",
     platforms: [.macOS(.v15), .iOS(.v18)],
     products: [
         .library(name: "MCPTaskStoreSQLite", targets: ["MCPTaskStoreSQLite"]),
+        .library(name: "MCPHTTPEndpoint", targets: ["MCPHTTPEndpoint"]),
+        .library(name: "MCPHummingbird", targets: ["MCPHummingbird"]),
+    ],
+    traits: [
+        .trait(
+            name: "SQLite",
+            description: "MCPTaskStoreSQLite, a durable TaskStore on Swift-SQLite (needs Swift 6.4)."),
+        .default(enabledTraits: []),
     ],
     dependencies: [
         .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", .upToNextMajor(from: "1.0.0")),
         .package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", .upToNextMajor(from: "1.6.0")),
+        .package(url: "https://github.com/hummingbird-project/hummingbird.git", .upToNextMajor(from: "2.29.0")),
+        .package(url: "https://github.com/apple/swift-nio.git", .upToNextMajor(from: "2.105.2")),
+        .package(url: "https://github.com/apple/swift-nio-ssl.git", .upToNextMajor(from: "2.39.1")),
+        .package(url: "https://github.com/swift-server/swift-service-lifecycle.git", .upToNextMajor(from: "2.6.0")),
+        .package(url: "https://github.com/apple/swift-log.git", .upToNextMajor(from: "1.6.0")),
+        .package(url: "https://github.com/apple/swift-http-types.git", .upToNextMajor(from: "1.3.0")),
     ],
     targets: [
         .target(
             name: "MCPTaskStoreSQLite",
             dependencies: [
                 .product(name: "MCP", package: "swift-sdk"),
-                .product(name: "SQLiteSwift", package: "Swift-SQLite"),
+                .product(name: "SQLiteSwift", package: "Swift-SQLite", condition: .when(traits: ["SQLite"])),
             ],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .target(
+            name: "MCPHTTPEndpoint",
+            dependencies: [.product(name: "MCP", package: "swift-sdk")],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .target(
+            name: "MCPHummingbird",
+            dependencies: [
+                "MCPHTTPEndpoint",
+                .product(name: "MCP", package: "swift-sdk"),
+                .product(name: "Hummingbird", package: "hummingbird"),
+                .product(name: "HummingbirdCore", package: "hummingbird"),
+                .product(name: "HummingbirdTLS", package: "hummingbird"),
+                .product(name: "NIOCore", package: "swift-nio"),
+                .product(name: "NIOSSL", package: "swift-nio-ssl"),
+                .product(name: "ServiceLifecycle", package: "swift-service-lifecycle"),
+                .product(name: "Logging", package: "swift-log"),
+                .product(name: "HTTPTypes", package: "swift-http-types"),
+            ],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "MCPHummingbirdTests",
+            dependencies: [
+                "MCPHummingbird",
+                "MCPHTTPEndpoint",
+                .product(name: "MCP", package: "swift-sdk"),
+                .product(name: "Hummingbird", package: "hummingbird"),
+                .product(name: "HummingbirdCore", package: "hummingbird"),
+                .product(name: "HummingbirdTLS", package: "hummingbird"),
+                .product(name: "NIOCore", package: "swift-nio"),
+                .product(name: "NIOPosix", package: "swift-nio"),
+                .product(name: "NIOSSL", package: "swift-nio-ssl"),
+                .product(name: "ServiceLifecycle", package: "swift-service-lifecycle"),
+                .product(name: "Logging", package: "swift-log"),
+            ],
+            resources: [.copy("Resources")],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(
@@ -31,7 +88,7 @@ let package = Package(
             dependencies: [
                 "MCPTaskStoreSQLite",
                 .product(name: "MCP", package: "swift-sdk"),
-                .product(name: "SQLiteSwift", package: "Swift-SQLite"),
+                .product(name: "SQLiteSwift", package: "Swift-SQLite", condition: .when(traits: ["SQLite"])),
             ],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),

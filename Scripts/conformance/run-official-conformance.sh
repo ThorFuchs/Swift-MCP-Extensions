@@ -8,7 +8,7 @@
 #   official-ref  tag, branch or commit of modelcontextprotocol/swift-sdk (default: 1.0.0)
 #   work-dir      where to clone it (default: .build/official-conformance)
 #
-# Needs Swift 6.4, Node 24 and npm on PATH. Results land in
+# Needs Swift 6.4 (Swift-SQLite), Node 24 and npm on PATH. Results land in
 # <work-dir>/.build/conformance/; each fixture writes its task database to
 # $TMPDIR/conformance-tasks-<pid>.sqlite unless MCP_TASK_DB is set.
 set -euo pipefail
@@ -27,7 +27,8 @@ git -C "$work" apply "$root/Scripts/conformance/everything-server-sqlite.patch" 
 cp "$root/Sources/MCPTaskStoreSQLite/SQLiteTaskStore.swift" "$work/conformance/everything-server/"
 
 cd "$work"
-swift build --product mcp-everything-server
+# The store's source is guarded by the SQLite trait's condition; define it here.
+swift build --product mcp-everything-server -Xswiftc -DSQLite
 swift build --product mcp-everything-client
 bin=$(swift build --show-bin-path)
 status=0

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+// Built only with the `SQLite` package trait.
+#if SQLite
 import Foundation
 import MCP
 import SQLiteSwift
@@ -287,3 +289,4 @@ extension TaskRecord {
             lastUpdatedAt: lastUpdatedAt, inputRequests: inputRequests, result: result, error: error)
     }
 }
+#endif

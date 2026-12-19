@@ -12,7 +12,8 @@ These packages replace the matching parts of our earlier standalone SDK
 | Product | Extension point | Status |
 |---|---|---|
 | `MCPTaskStoreSQLite` | `TaskStore` | Phase 1, ready for review |
-| `MCPHummingbird` | `HTTPServerTransport` hosting | Planned |
+| `MCPHTTPEndpoint` | `HTTPServerTransport` routing (both eras on one path) | Phase 3, in review |
+| `MCPHummingbird` | Hummingbird 2 hosting, HTTPS | Phase 3, in review |
 | `MCPServiceLifecycle` | `Server` start/stop | Planned |
 | `MCPObservability` | `TransportWrapper` | Planned |
 | `MCPSchemaValidation` | tool input/output validation | Planned |
@@ -20,13 +21,23 @@ These packages replace the matching parts of our earlier standalone SDK
 
 ## Requirements
 
-- Swift 6.4 or later (the SQLite store's dependency, Swift-SQLite, needs it).
+- Swift 6.2 or later, the same floor as the official SDK.
+- `MCPTaskStoreSQLite` only: Swift 6.4 and the `SQLite` package trait (below).
 - macOS 15, iOS 18 or Linux.
 - The official `MCP` package, 1.0.0 up to the next major version.
 
 ## MCPTaskStoreSQLite
 
 A durable task store for `TaskManager`: tasks survive restarts and crashes.
+It is built on Swift-SQLite, which needs Swift 6.4, so it is opt-in. Enable
+the `SQLite` trait where you depend on this package; without it, SwiftPM never
+loads Swift-SQLite and the other products build on Swift 6.2:
+
+```swift
+.package(url: "https://github.com/ThorFuchs/Swift-MCP-Extensions.git", branch: "main", traits: ["SQLite"]),
+// ...
+.product(name: "MCPTaskStoreSQLite", package: "Swift-MCP-Extensions"),
+```
 
 ```swift
 import MCP
@@ -48,6 +59,43 @@ await store.close()
 - Identifiers and owners compare byte for byte, as in `InMemoryTaskStore`.
 - A task's encoding is limited to `Options.maximumRecordBytes` (8 MiB by default).
 
+## MCPHTTPEndpoint and MCPHummingbird
+
+The official SDK's HTTP server transports answer one request at a time and
+leave routing to the app. `MCPHTTPEndpoint` is that routing, with no framework
+dependency. Requests at 2026-07-28 go to one shared `Server`. A handshake
+`initialize` starts a session that later requests reach by `Mcp-Session-Id`.
+The endpoint caps the number of sessions, closes idle ones, and ends a session
+on `DELETE`. `MCPHummingbird` serves an endpoint from Hummingbird 2:
+
+```swift
+import Hummingbird
+import MCP
+import MCPHTTPEndpoint
+import MCPHummingbird
+
+let endpoint = MCPHTTPEndpoint(configuration: .init(originValidator: .localhost(port: 8080))) {
+    await makeServer()  // a configured, not yet started MCP.Server
+}
+let router = Router(context: MCPRequestContext.self)
+router.addMCPEndpoint(endpoint)
+let app = Application(
+    router: router,
+    server: .mcpHTTP1(),  // or: try .mcpTLS(tlsConfiguration: tls)
+    configuration: .init(address: .hostname("127.0.0.1", port: 8080)),
+    services: [MCPEndpointService(endpoint)])
+try await app.runService()
+```
+
+- A server-sent event stream ends as soon as its client goes away. This needs
+  `MCPRequestContext` and the `.mcpHTTP1()` or `.mcpTLS(...)` builder.
+- Graceful shutdown ends open streams, so the server does not wait for them.
+- `.mcpTLS(...)` works around a NIOSSL behaviour. When Hummingbird allows
+  half-closed connections and the peer answers the server's close_notify, a
+  server-initiated TLS close waits for NIOSSL's 5-second timeout. With this
+  builder, shutdown with an open TLS stream takes about 0.1 s instead of 5 s;
+  `TLSCloseTests` pins both.
+
 ## Rules for add-ons
 
 - Depend on the official `MCP` product within its major version; never fork or
@@ -60,7 +108,9 @@ await store.close()
 ## Testing
 
 ```bash
-swift test
+swift test                  # Swift 6.2 or later
+swift test --traits SQLite  # Swift 6.4: adds the SQLite store's tests
+# TLSCloseTests need python3 (MCP_TEST_PYTHON to override); they are skipped without it.
 # The official conformance suite's server legs, with tasks kept in SQLite:
 Scripts/conformance/run-official-conformance.sh 1.0.0
 ```
