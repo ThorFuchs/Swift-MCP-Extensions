@@ -33,7 +33,7 @@ under **Settings**; this page records what they should be and why.
    bot opens the pull request to the package list.
 3. After the first build, check the compatibility matrix and the
    documentation of each target listed in `.spi.yml`. The index builds
-   without package traits, so `SwiftJSONSchemaValidator` is left out.
+   with every product's full API.
 
 ## Branch protection for `main` (ruleset)
 
@@ -46,12 +46,11 @@ branch:
   resolution.
 - Require status checks to pass, branch up to date before merging. Required
   checks (names as CI reports them):
-  - `Linux, Swift 6.2.3, debug, traits none`
-  - `Linux, Swift 6.2.3, release, traits none`
-  - `Linux, Swift 6.4.4, debug, traits none`
-  - `Linux, Swift 6.4.4, debug, traits JSONSchema`
-  - `Linux, Swift 6.4.4, release, traits JSONSchema`
-  - `macOS, Xcode 26, traits none`
+  - `Linux, Swift 6.2.3, debug`
+  - `Linux, Swift 6.2.3, release`
+  - `Linux, Swift 6.4.4, debug`
+  - `Linux, Swift 6.4.4, release`
+  - `macOS, Xcode 26`
   - `Documentation (DocC, warnings as errors, every public symbol documented)`
   - `Coverage (every product at or above 90% of lines)`
 - Require signed commits: recommended once every maintainer signs.

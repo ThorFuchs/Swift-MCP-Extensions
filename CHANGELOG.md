@@ -55,12 +55,16 @@ These changes prepare the public API for 1.0; see "Migrating to 0.2.0" below.
   `MCPTelemetry.NetworkTransport` (`.tcp`, `.udp`, `.pipe`, `.unix`, `.quic`)
   instead of a string.
 
-- The `SQLite` package trait is gone: Swift-SQLite 1.7.0 builds on Swift 6.2,
-  so `MCPTaskStoreSQLite` is a regular product on every supported toolchain.
-  Remove `traits: ["SQLite"]` from your dependency on this package. The
-  minimum Swift-SQLite version is now 1.7.0.
+- No package traits any more. Swift-SQLite 1.7.0 and Swift-JSON 1.14.0 build
+  on Swift 6.2, so `MCPTaskStoreSQLite` and `SwiftJSONSchemaValidator` are
+  available on every supported toolchain. Remove `traits: ["SQLite"]` and
+  `traits: ["JSONSchema"]` from your dependency on this package. Minimum
+  versions: Swift-SQLite 1.7.0, Swift-JSON 1.14.0.
 
 ### Fixed
+
+- A transport test that waited a fixed 150 ms for the authorizer's challenge
+  now waits for the challenge itself; it failed under load on Swift 6.2.3.
 
 - `SQLiteTaskStore.update(_:ifUnchangedFrom:)` now throws `CancellationError`
   like every other operation when the calling task is cancelled while it waits

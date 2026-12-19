@@ -18,4 +18,4 @@
 
 ## Test evidence
 
-<!-- Toolchains and traits you ran, and the totals. -->
+<!-- Toolchains and configurations you ran, and the totals. -->

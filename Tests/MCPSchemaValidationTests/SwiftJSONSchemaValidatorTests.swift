@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-#if JSONSchema
 import JSON
 import MCP
 @testable import MCPSchemaValidation
@@ -139,4 +138,3 @@ struct SwiftJSONSchemaValidatorTests {
         await server.stop()
     }
 }
-#endif

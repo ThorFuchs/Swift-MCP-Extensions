@@ -20,7 +20,7 @@ Report it privately through GitHub:
 Include what you can of:
 
 - the affected product (`MCPHummingbird`, `MCPAsyncHTTPClientTransport`, …) and version or commit;
-- Swift version, platform and enabled package traits;
+- Swift version and platform;
 - steps or code to reproduce, and the impact you see.
 
 We aim to acknowledge a report within 3 working days and to agree a fix and

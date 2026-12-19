@@ -40,5 +40,5 @@ Rules the validating APIs rely on:
 - Issues name JSON Pointer locations in the instance and in the schema, and
   the failing keyword. Set `issuesComplete: false` when you stopped early.
 
-The validation API and these protocols build on Swift 6.2 without any package
-trait, so an engine of your own needs neither Swift 6.4 nor Swift-JSON.
+The validation API and these protocols never mention Swift-JSON, so an engine
+of your own does not depend on it.

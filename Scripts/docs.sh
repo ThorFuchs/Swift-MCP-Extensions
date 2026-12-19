@@ -7,8 +7,7 @@
 #
 # Usage: Scripts/docs.sh [target | --all] [output-dir]
 #   target      default: --all
-#   --all       every product; SwiftJSONSchemaValidator needs Swift 6.4 and is
-#               built with the JSONSchema trait when the toolchain is 6.4 or later
+#   --all       every product
 #   output-dir  default: .build/docs/<target>.doccarchive (one target only)
 #
 # Set DOCS_HOSTING_BASE_PATH to build archives for static hosting
@@ -20,11 +19,6 @@ cd "$root"
 all_targets=(MCPHTTPEndpoint MCPHummingbird MCPAsyncHTTPClientTransport MCPSchemaValidation
   MCPObservability MCPServiceLifecycle MCPTaskStoreSQLite)
 
-swift_minor=$(swift --version 2>/dev/null | sed -nE 's/.*Swift version ([0-9]+)\.([0-9]+).*/\1\2/p' | head -1)
-traits=()
-if [ "${swift_minor:-0}" -ge 64 ]; then
-  traits=(--traits JSONSchema)
-fi
 
 build_one() {
   local target=$1 output=$2
@@ -33,7 +27,7 @@ build_one() {
   # The compiler writes symbol graphs only when it compiles the module, so make
   # sure an up-to-date build recompiles it.
   touch "Sources/$target"/*.swift || return 1
-  swift build --target "$target" ${traits[@]+"${traits[@]}"} \
+  swift build --target "$target" \
     -Xswiftc -emit-symbol-graph -Xswiftc -emit-symbol-graph-dir -Xswiftc "$symbols" \
     -Xswiftc -symbol-graph-minimum-access-level -Xswiftc public -Xswiftc -emit-extension-block-symbols || return 1
   # Functions run under `||` ignore `set -e`, so each step returns on failure.

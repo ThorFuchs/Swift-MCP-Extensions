@@ -32,19 +32,16 @@ is retired in favour of the official one.
 | `MCPAsyncHTTPClientTransport` | `Transport` (Streamable HTTP client on AsyncHTTPClient) | |
 | `MCPServiceLifecycle` | `Server` start/stop as a `Service`, readiness | |
 | `MCPObservability` | `TransportWrapper` (OpenTelemetry MCP spans and metrics) | |
-| `MCPSchemaValidation` | `addTool` / `callTool`: tool input and output validation | engine: Swift 6.4, trait `JSONSchema` |
+| `MCPSchemaValidation` | `addTool` / `callTool`: tool input and output validation | |
 
 Every product has a DocC catalog with getting-started and behaviour guides,
 published on the [Swift Package Index](https://swiftpackageindex.com/ThorFuchs/Swift-MCP-Extensions) and built locally with
 `Scripts/docs.sh`. The Swift Package Index builds documentation without
-package traits, so it leaves out `SwiftJSONSchemaValidator`; `Scripts/docs.sh`
-on Swift 6.4 includes it. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+every product's full API. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Requirements
 
 - Swift 6.2 or later, the same floor as the official SDK.
-- `SwiftJSONSchemaValidator` in `MCPSchemaValidation` only: Swift 6.4 and the
-  `JSONSchema` package trait (below).
 - macOS 15, iOS 18 or Linux.
 - The official `MCP` package, 1.0.0 up to the next major version.
 
@@ -180,16 +177,8 @@ The official SDK carries tool schemas as `Value` and does not check them
 (SEP-1613 is partial upstream). `MCPSchemaValidation` checks tool arguments
 against `inputSchema` and structured results against `outputSchema`, on the
 server and on the client. The engine is pluggable (`ToolSchemaValidator`). The
-`JSONSchema` trait adds `SwiftJSONSchemaValidator`, an offline Draft 2020-12
-engine on Swift-JSON, which needs Swift 6.4. Without the trait, SwiftPM never
-loads Swift-JSON, and the validation API builds on Swift 6.2 for an engine of
-your own.
-
-```swift
-.package(url: "https://github.com/ThorFuchs/Swift-MCP-Extensions.git", from: "0.1.0", traits: ["JSONSchema"]),
-// ...
-.product(name: "MCPSchemaValidation", package: "Swift-MCP-Extensions"),
-```
+package's `SwiftJSONSchemaValidator` is an offline Draft 2020-12 engine on
+[Swift-JSON](https://github.com/ThorFuchs/Swift-JSON) 1.14 or later.
 
 On the server, register the tool through the validating `addTool`:
 
@@ -342,7 +331,6 @@ try await group.run()
 
 ```bash
 swift test                               # Swift 6.2 or later
-swift test --traits JSONSchema           # Swift 6.4: adds SwiftJSONSchemaValidator
 Scripts/docs.sh                          # DocC for every product, warnings as errors, all public symbols documented
 Scripts/coverage.sh                      # line coverage per product; fails below 90%
 # TLSCloseTests need python3 (MCP_TEST_PYTHON to override); they are skipped without it.
@@ -357,8 +345,8 @@ add-on (`SQLiteTaskStore` in `everything-server`, `AsyncHTTPClientTransport` in
 `everything-client`), and run the default, 2025-11-25 and 2026-07-28 legs against
 the official baselines. They need Node 24.
 
-CI runs the tests on Linux (Swift 6.2.3 without traits; Swift 6.4.4 with each
-trait combination; debug and release) and macOS, plus the documentation and
+CI runs the tests on Linux (Swift 6.2.3 and 6.4.4, debug and release) and
+macOS, plus the documentation and
 coverage gates. The conformance workflow runs when wire code changes, weekly,
 and on demand.
 

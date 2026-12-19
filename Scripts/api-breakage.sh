@@ -18,12 +18,7 @@ if [ -z "$baseline" ] || [ "$baseline" = "--" ]; then
 fi
 
 options=("$@")
-# While the package still declares a trait, check the trait-gated code too.
-# The JSONSchema trait needs Swift 6.4 (Swift-JSON declares tools 6.4).
 version="$(swift --version 2>&1 | sed -nE 's/.*Swift version ([0-9]+\.[0-9]+).*/\1/p' | head -1)"
-if grep -q '^    traits:' Package.swift && [ "$(printf '%s\n6.4\n' "$version" | sort -V | head -1)" = "6.4" ]; then
-    options+=(--traits JSONSchema)
-fi
 
 echo "Checking the public API against $baseline (Swift $version, options: ${options[*]:-none})"
 swift package "${options[@]}" diagnose-api-breaking-changes "$baseline"

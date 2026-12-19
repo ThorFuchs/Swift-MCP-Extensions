@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-#if JSONSchema
 import JSON
 import JSONSchema
 import MCP
 
 /// An offline JSON Schema Draft 2020-12 engine on Swift-JSON.
 ///
-/// Available with the `JSONSchema` package trait (Swift 6.4 or later). No
-/// Swift-JSON type appears in its API: schemas and instances are `MCP.Value`.
+/// No Swift-JSON type appears in its API: schemas and instances are `MCP.Value`.
 ///
 /// - A schema without `$schema` is read as Draft 2020-12, the MCP default.
 ///   Other dialects (such as draft-07) are refused at compile time.
@@ -177,4 +175,3 @@ enum SwiftJSONValueBridge {
         }
     }
 }
-#endif

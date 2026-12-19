@@ -8,7 +8,7 @@ help move code upstream when the maintainers want it.
 ## Before you start
 
 - For a bug, open an issue with the bug template: Swift version, platform,
-  package traits, the official SDK version from `Package.resolved`, and the
+  the official SDK version from `Package.resolved`, and the
   smallest code that shows it.
 - For a new add-on or a public API change, open an issue first so the design
   can be agreed before the code is written.
@@ -20,9 +20,8 @@ help move code upstream when the maintainers want it.
   (`.upToNextMajor(from: "1.0.0")`); never fork or re-export its types.
 - Each heavy dependency lives in exactly one product.
 - No JSON library other than `MCP.Value` appears in a public signature.
-- Swift 6.2 is the floor. A dependency that needs a newer toolchain goes behind
-  an opt-in package trait (see `JSONSchema` in `Package.swift`), so
-  a 6.2 consumer never loads it.
+- Swift 6.2 is the floor, for every product and every dependency. A
+  dependency that needs a newer toolchain is not added.
 - Swift 6 language mode, strict concurrency, no `@unchecked Sendable` without a
   comment that says why it is safe.
 
@@ -30,8 +29,8 @@ help move code upstream when the maintainers want it.
 
 Every pull request keeps these true; CI checks the first four.
 
-1. `swift build` and `swift test` pass on Swift 6.2.3 (no traits) and Swift 6.4
-   (no traits, each trait, all traits), on Linux and macOS.
+1. `swift build` and `swift test` pass on Swift 6.2.3 and Swift 6.4, debug and
+   release, on Linux and macOS.
 2. Every public symbol has a documentation comment, and the product's DocC
    catalog builds with warnings as errors: `Scripts/docs.sh <Target>`.
 3. `Package.resolved` does not change unless the pull request is about
@@ -49,7 +48,6 @@ Every pull request keeps these true; CI checks the first four.
 
 ```bash
 swift test                                   # Swift 6.2 or later
-swift test --traits JSONSchema               # Swift 6.4: everything
 Scripts/docs.sh --all                        # DocC for every product, warnings as errors
 Scripts/coverage.sh                          # per-product line coverage
 Scripts/api-breakage.sh                      # public API breaks against the last tag
