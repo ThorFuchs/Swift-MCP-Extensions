@@ -269,11 +269,10 @@ private final class TestAuthorizer: HTTPClientAuthorizer {
 struct CancellationTests {
     @Test("abandonRequest closes the POST of a stateless request and reports it")
     func abandon() async throws {
-        let open = Mutex<[AsyncStream<ByteBuffer>.Continuation]>([])
+        let open = OpenStreams()
         let server = try await ScriptedServer.start { _, _ in
             // An event stream that ends only when the test ends it.
-            let (stream, continuation) = AsyncStream<ByteBuffer>.makeStream()
-            open.withLock { $0.append(continuation) }
+            let stream = open.make()
             return Response(
                 status: .ok, headers: [.contentType: "text/event-stream"],
                 body: ResponseBody(asyncSequence: stream))
@@ -292,7 +291,7 @@ struct CancellationTests {
         }
         #expect(server.requests.count == 1)
         await transport.disconnect()
-        for continuation in open.withLock({ $0 }) { continuation.finish() }
+        open.finishAll()
         try await server.shutdown()
     }
 

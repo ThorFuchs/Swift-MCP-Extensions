@@ -13,41 +13,62 @@ import NIOHTTP1
 /// A Streamable HTTP client transport for the official MCP SDK, built on AsyncHTTPClient
 /// (SwiftNIO) instead of `URLSession`.
 ///
-/// Use it where ``MCP/HTTPClientTransport`` is a poor fit: on Linux servers and in
-/// services that already run on SwiftNIO and share its event loops and connection pool.
+/// Create one per connection and hand it to `MCP.Client`:
+///
+/// ```swift
+/// let transport = AsyncHTTPClientTransport(endpoint: URL(string: "https://example.com/mcp")!)
+/// let client = Client(name: "my-client", version: "1.0.0")
+/// try await client.connect(transport: transport)
+/// ```
+///
 /// It serves both eras of the protocol:
 ///
-/// - **2026-07-28** (stateless): one POST per message, `MCP-Protocol-Version` taken from
-///   the message's `_meta`. Closing a request's POST is its cancellation, so
-///   ``abandonRequest(_:)`` returns `true`.
-/// - **2025-11-25 and earlier** (handshake): the `Mcp-Session-Id` of the `initialize`
-///   reply is sent on every later request; once `notifications/initialized` is accepted,
-///   a standalone GET stream receives server-initiated messages, reopened with backoff and
-///   `Last-Event-ID`. A response stream that ends before its response is resumed with a
-///   GET carrying its `Last-Event-ID`. ``disconnect()`` ends the session with a `DELETE`.
+/// - **2026-07-28**: one `POST` per message, `MCP-Protocol-Version` from the message's
+///   `_meta`. Closing a request's `POST` is its cancellation, so ``abandonRequest(_:)``
+///   returns `true`.
+/// - **2025-11-25 and earlier**: the `initialize` reply's `Mcp-Session-Id` goes on every
+///   later request; after `notifications/initialized` a GET stream receives
+///   server-initiated messages and reopens with `Last-Event-ID`; a response stream that
+///   ends early is resumed the same way; ``disconnect()`` ends the session with `DELETE`.
 ///
-/// Responses are delivered as they arrive: a JSON body, or each event of an SSE body. A
+/// Replies are delivered as they arrive: a JSON body, or each event of an SSE body. A
 /// JSON-RPC error in the body of a non-2xx reply is delivered as the request's response;
-/// any other non-2xx reply fails the send with ``MCP/MCPError/transportError(_:)`` carrying
-/// an ``MCP/HTTPStatusError``. A `404` for a request that carried `Mcp-Session-Id` drops
-/// the session (``MCP/HTTPStatusError/isSessionExpired``).
+/// any other non-2xx reply fails the send with `MCPError.transportError` wrapping an
+/// `HTTPStatusError`. <doc:ProtocolBehavior> describes every case.
 ///
-/// Authorization reuses the official SDK: pass any ``MCP/HTTPClientAuthorizer``, such as
-/// ``MCP/OAuthAuthorizer``. Its token and discovery calls keep using the `URLSession` in
-/// ``Configuration/authorizationSession``; only MCP traffic goes through AsyncHTTPClient.
-///
-/// ## The HTTP client
+/// Authorization reuses the official SDK's `HTTPClientAuthorizer`, such as `OAuthAuthorizer`;
+/// see <doc:Authorization>.
 ///
 /// Without an `httpClient` the transport creates its own, which does not follow
-/// redirects (credentials never leave the endpoint's origin), allows 64 connections to
-/// the host (each request in flight holds one) and is shut down by ``disconnect()``. A
-/// client you pass in stays yours: the transport never shuts it down, and its redirect
-/// configuration applies, so use `.disallow` with credentials.
+/// redirects, allows 64 connections to the host, and is shut down by ``disconnect()``.
+/// A client you pass in stays yours: the transport never shuts it down.
 ///
-/// ## Not covered
+/// ## Topics
 ///
-/// JSON-RPC batches are posted as is but not tracked per request; a `requestModifier`
-/// that rewrites the URL has no equivalent (use ``Configuration/headers`` for headers).
+/// ### Creating a transport
+///
+/// - ``init(endpoint:configuration:httpClient:logger:)``
+/// - ``Configuration``
+/// - ``endpoint``
+/// - ``configuration``
+/// - ``logger``
+///
+/// ### Connecting
+///
+/// - ``connect()``
+/// - ``disconnect()``
+///
+/// ### Exchanging messages
+///
+/// - ``send(_:options:)``
+/// - ``receive()``
+/// - ``didNegotiate(protocolVersion:)``
+/// - ``abandonRequest(_:)``
+///
+/// ### Authorization time
+///
+/// - ``authorizationEnd(of:)``
+/// - ``authorizationDuration(of:since:)``
 public actor AsyncHTTPClientTransport: Transport {
     /// Settings of an ``AsyncHTTPClientTransport``.
     public struct Configuration: Sendable {
@@ -77,7 +98,7 @@ public actor AsyncHTTPClientTransport: Transport {
         public var headers: @Sendable () async throws -> [String: String]
 
         /// Authorizes requests and answers `401` and `403` challenges, as for
-        /// ``MCP/HTTPClientTransport``.
+        /// `HTTPClientTransport`.
         public var authorizer: (any HTTPClientAuthorizer)?
 
         /// The session the authorizer uses for its discovery and token requests.
@@ -143,6 +164,9 @@ public actor AsyncHTTPClientTransport: Transport {
     private var otherPosts: [UUID: Task<Void, any Error>] = [:]
     private var cancelledBeforeSend: [ID] = []
     private var standaloneStream: Task<Void, Never>?
+    private var standaloneStreamGeneration = 0
+    private var authorizationTimes: [ID: AuthorizationTime] = [:]
+    private var authorizationTimeOrder: [ID] = []
 
     private let messages: AsyncThrowingStream<Data, any Error>
     private let continuation: AsyncThrowingStream<Data, any Error>.Continuation
@@ -190,6 +214,10 @@ public actor AsyncHTTPClientTransport: Transport {
     // MARK: Transport
 
     /// Opens the transport. No request is sent until the first message.
+    ///
+    /// - Throws: `MCPError.alreadyConnected` when the transport is connected, or
+    ///   `MCPError.connectionClosed` after ``disconnect()``: a transport serves one
+    ///   connection.
     public func connect() async throws {
         switch state {
         case .idle: state = .connected
@@ -198,8 +226,15 @@ public actor AsyncHTTPClientTransport: Transport {
         }
     }
 
-    /// Ends the session with `DELETE` (handshake revisions, when configured), stops every
-    /// request in flight and the GET stream, and finishes the stream ``receive()`` returns.
+    /// Closes the connection.
+    ///
+    /// At a handshake revision with a session it first sends `DELETE` with the session ID,
+    /// waiting at most two seconds, unless ``Configuration/terminatesSessionOnDisconnect``
+    /// is off. Then it cancels every request in flight and the GET stream, finishes the
+    /// stream ``receive()`` returns, and shuts down a transport-created HTTP client.
+    ///
+    /// It can be called any number of times, also before ``connect()``; afterwards the
+    /// transport stays closed.
     public func disconnect() async {
         guard state != .closed else { return }
         let wasConnected = state == .connected
@@ -210,6 +245,9 @@ public actor AsyncHTTPClientTransport: Transport {
         for task in otherPosts.values { task.cancel() }
         requestPosts.removeAll()
         otherPosts.removeAll()
+        for time in authorizationTimes.values { for waiter in time.waiters { waiter.resume() } }
+        authorizationTimes.removeAll()
+        authorizationTimeOrder.removeAll()
         if wasConnected, configuration.terminatesSessionOnDisconnect, !isStateless, let sessionID {
             await terminate(sessionID)
         }
@@ -220,11 +258,18 @@ public actor AsyncHTTPClientTransport: Transport {
         }
     }
 
-    /// The messages from the server.
+    /// Returns the stream of messages from the server.
+    ///
+    /// Every call returns the same stream; iterate it from one task. Each element is one
+    /// JSON-RPC message or batch. The stream finishes at ``disconnect()``.
     public func receive() async -> AsyncThrowingStream<Data, any Error> { messages }
 
-    /// Sends `version` from now on. A revision without sessions drops the session and
-    /// the GET stream.
+    /// Sends `version` in `MCP-Protocol-Version` from now on.
+    ///
+    /// `Client` calls it after `initialize` and after `server/discover`. A revision
+    /// without sessions (2026-07-28) drops the session and the GET stream.
+    ///
+    /// - Parameter version: The negotiated protocol version.
     public func didNegotiate(protocolVersion version: String) async {
         protocolVersion = version
         if Version.profile(for: version).usesSessions {
@@ -238,8 +283,9 @@ public actor AsyncHTTPClientTransport: Transport {
     }
 
     /// Closes the POST of request `id`. When it has not started, the next send of `id`
-    /// throws `CancellationError` instead.
+    /// throws `CancellationError` instead; the transport remembers the last 64 such IDs.
     ///
+    /// - Parameter id: The JSON-RPC ID of a request the client sent.
     /// - Returns: `true` at a revision without sessions, where closing the POST is how
     ///   the server learns of the cancellation.
     @discardableResult
@@ -253,11 +299,51 @@ public actor AsyncHTTPClientTransport: Transport {
         return isStateless
     }
 
+    /// Returns when the authorization work for request `id` last ended, waiting while it runs.
+    ///
+    /// `Client` leaves this time, such as an interactive sign-in in the authorizer's
+    /// `handleChallenge(_:session:)`, out of its timeouts.
+    ///
+    /// - Parameter id: The JSON-RPC ID of a request the client sent.
+    /// - Returns: The end of the last authorization step for the request, or `nil` when
+    ///   there was none.
+    public func authorizationEnd(of id: ID) async -> ContinuousClock.Instant? {
+        await waitForAuthorization(of: id)
+        return authorizationTimes[id]?.intervals.last?.end
+    }
+
+    /// Waits for authorization work for request `id` to end, and returns the time it took
+    /// at or after `start`.
+    ///
+    /// - Parameters:
+    ///   - id: The JSON-RPC ID of a request the client sent.
+    ///   - start: Only time at or after this instant counts.
+    /// - Returns: The time spent authorizing the request since `start`; `.zero` when none.
+    public func authorizationDuration(of id: ID, since start: ContinuousClock.Instant) async -> Duration? {
+        await waitForAuthorization(of: id)
+        return (authorizationTimes[id]?.intervals ?? []).reduce(Duration.zero) { total, interval in
+            interval.end > start ? total + (interval.end - max(interval.start, start)) : total
+        }
+    }
+
     /// Posts one message and delivers what the server answers.
     ///
     /// For a request it returns once the response was delivered (or the POST failed);
     /// for a notification or a response, once the server accepted it.
-    /// `options.headers` (`Mcp-Method`, `Mcp-Name`, `Mcp-Param-*`) are sent on the POST.
+    /// `options.headers` (`Mcp-Method`, `Mcp-Name`, `Mcp-Param-*`) are sent on the POST;
+    /// `options.relatedRequestID` is not used. A `notifications/cancelled` also stops
+    /// reading the cancelled request's stream.
+    ///
+    /// - Parameters:
+    ///   - data: One encoded JSON-RPC message or batch.
+    ///   - options: The headers to send with it.
+    /// - Throws: `MCPError.notConnected` before ``connect()``; `MCPError.connectionClosed`
+    ///   after ``disconnect()``; `CancellationError` when the request was abandoned or the
+    ///   calling task cancelled; `MCPError.transportError` wrapping an `HTTPStatusError` for
+    ///   a non-2xx reply, or the network's error; `MCPError.internalError` for a reply over
+    ///   ``Configuration/maximumMessageBytes``, of an unexpected content type, or a stream
+    ///   that ended before its response; an error of ``Configuration/headers`` or of the
+    ///   authorizer.
     public func send(_ data: Data, options: TransportSendOptions) async throws {
         switch state {
         case .idle: throw MCPError.notConnected
@@ -298,7 +384,9 @@ public actor AsyncHTTPClientTransport: Transport {
         let usesSessions = messageVersion.map { Version.profile(for: $0).usesSessions } ?? !isStateless
         let probe = probes.first
         let body = ByteBuffer(bytes: data)
-        let (response, sentSessionID) = try await perform(method: .POST, operationKey: probe?.operationKey) {
+        let (response, sentSessionID) = try await perform(
+            method: .POST, operationKey: probe?.operationKey, requestID: awaited.count == 1 ? awaited.first : nil
+        ) {
             request in
             request.headers.add(name: "Accept", value: "application/json, text/event-stream")
             request.headers.add(name: "Content-Type", value: "application/json")
@@ -310,9 +398,9 @@ public actor AsyncHTTPClientTransport: Transport {
         let contentType = response.headers.first(name: "Content-Type")?.lowercased() ?? ""
 
         guard (200..<300).contains(status) else {
-            try await fail(response, status: status, contentType: contentType, sentSessionID: sentSessionID,
-                           deliversErrorBody: !awaited.isEmpty)
-            return
+            let expires = status == 404 && sentSessionID != nil
+            if !expires, !awaited.isEmpty, await deliverErrorBody(of: response, contentType: contentType) { return }
+            throw statusFailure(status: status, headers: response.headers, sentSessionID: sentSessionID)
         }
         if probe?.method == "initialize", probes.count == 1, usesSessions {
             sessionID = response.headers.first(name: HTTPHeaderName.sessionID)
@@ -348,17 +436,17 @@ public actor AsyncHTTPClientTransport: Transport {
             try await Task.sleep(for: Self.delay(retry: retry, failures: attempt))
             guard state == .connected, sessionID != nil else { break }
             let eventID = lastEventID
-            let (response, sentSessionID) = try await perform(method: .GET, operationKey: nil) { request in
+            let requestID = pending.count == 1 ? pending.first : nil
+            let (response, sentSessionID) = try await perform(method: .GET, operationKey: nil, requestID: requestID) {
+                request in
                 request.headers.add(name: "Accept", value: "text/event-stream")
                 request.headers.replaceOrAdd(name: HTTPHeaderName.lastEventID, value: eventID)
             }
             let status = Int(response.status.code)
             let contentType = response.headers.first(name: "Content-Type")?.lowercased() ?? ""
             guard (200..<300).contains(status), contentType.hasPrefix("text/event-stream") else {
-                if status == 405 { break }
-                try await fail(response, status: status, contentType: contentType, sentSessionID: sentSessionID,
-                               deliversErrorBody: false)
-                break
+                if status == 405 || (200..<300).contains(status) { break }
+                throw statusFailure(status: status, headers: response.headers, sentSessionID: sentSessionID)
             }
             var parser = ServerSentEventParser(maximumBytes: configuration.maximumMessageBytes)
             try await read(response.body, with: &parser, pending: &pending)
@@ -400,30 +488,30 @@ public actor AsyncHTTPClientTransport: Transport {
         guard configuration.opensStandaloneStream, state == .connected, !isStateless, sessionID != nil,
             standaloneStream == nil
         else { return }
-        standaloneStream = Task { await self.runStandaloneStream() }
+        standaloneStreamGeneration += 1
+        let generation = standaloneStreamGeneration
+        standaloneStream = Task { await self.runStandaloneStream(generation: generation) }
     }
 
-    private func runStandaloneStream() async {
+    private func runStandaloneStream(generation: Int) async {
         var lastEventID: String?
         var retry: Int?
         var failures = 0
         while !Task.isCancelled, state == .connected, !isStateless, sessionID != nil {
             do {
                 let eventID = lastEventID
-                let (response, sentSessionID) = try await perform(method: .GET, operationKey: nil) { request in
+                let (response, sentSessionID) = try await perform(method: .GET, operationKey: nil, requestID: nil) { request in
                     request.headers.add(name: "Accept", value: "text/event-stream")
                     if let eventID { request.headers.replaceOrAdd(name: HTTPHeaderName.lastEventID, value: eventID) }
                 }
                 let status = Int(response.status.code)
                 let contentType = response.headers.first(name: "Content-Type")?.lowercased() ?? ""
-                if status == 405 {
-                    logger.debug("The server offers no GET stream")
+                if status == 405 || ((200..<300).contains(status) && !contentType.hasPrefix("text/event-stream")) {
+                    logger.debug("The server offers no GET stream", metadata: ["status": "\(status)"])
                     break
                 }
-                guard (200..<300).contains(status), contentType.hasPrefix("text/event-stream") else {
-                    try await fail(response, status: status, contentType: contentType, sentSessionID: sentSessionID,
-                                   deliversErrorBody: false)
-                    break
+                guard (200..<300).contains(status) else {
+                    throw statusFailure(status: status, headers: response.headers, sentSessionID: sentSessionID)
                 }
                 failures = 0
                 var parser = ServerSentEventParser(maximumBytes: configuration.maximumMessageBytes)
@@ -433,19 +521,16 @@ public actor AsyncHTTPClientTransport: Transport {
                     retry = parser.retry ?? retry
                 }
                 try await read(response.body, with: &parser, pending: &none)
-            } catch let error as MCPError {
-                if case .transportError(let underlying) = error, let status = underlying as? HTTPStatusError,
+            } catch {
+                if Task.isCancelled || error is CancellationError { break }
+                if case .transportError(let underlying) = error as? MCPError, let status = underlying as? HTTPStatusError,
                     status.isSessionExpired || (400..<500).contains(status.statusCode)
                 {
-                    logger.debug("GET stream refused: \(status.statusCode)")
+                    logger.debug("GET stream refused", metadata: ["status": "\(status.statusCode)"])
                     break
                 }
                 failures += 1
-                logger.debug("GET stream failed: \(error)")
-            } catch {
-                if Task.isCancelled { break }
-                failures += 1
-                logger.debug("GET stream failed: \(error)")
+                logger.debug("GET stream failed", metadata: ["error": "\(error)"])
             }
             do {
                 try await Task.sleep(for: Self.delay(retry: retry, failures: failures))
@@ -453,7 +538,7 @@ public actor AsyncHTTPClientTransport: Transport {
                 break
             }
         }
-        standaloneStream = nil
+        if generation == standaloneStreamGeneration { standaloneStream = nil }
     }
 
     // MARK: Requests
@@ -462,12 +547,14 @@ public actor AsyncHTTPClientTransport: Transport {
     ///
     /// - Returns: The response and the session ID the request carried.
     private func perform(
-        method: HTTPMethod, operationKey: String?, build: (inout HTTPClientRequest) -> Void
+        method: HTTPMethod, operationKey: String?, requestID: ID?, build: (inout HTTPClientRequest) -> Void
     ) async throws -> (HTTPClientResponse, String?) {
         let authorizer = configuration.authorizer
         if let authorizer {
             try Self.requireAuthorizableEndpoint(endpoint)
-            try await authorizer.prepare(for: endpoint, session: configuration.authorizationSession)
+            try await authorizing(requestID) {
+                try await authorizer.prepare(for: endpoint, session: self.configuration.authorizationSession)
+            }
         }
         var attempts = 1
         var retriedNonce = false
@@ -485,7 +572,10 @@ public actor AsyncHTTPClientTransport: Transport {
             }
             var sentAuthorization: String?
             if let authorizer {
-                for (name, value) in try await authorizer.authorizationHeaders(for: endpoint, method: method.rawValue) {
+                let authorization = try await authorizing(requestID) {
+                    try await authorizer.authorizationHeaders(for: self.endpoint, method: method.rawValue)
+                }
+                for (name, value) in authorization {
                     request.headers.replaceOrAdd(name: name, value: value)
                 }
                 sentAuthorization = request.headers.first(name: HTTPHeaderName.authorization)
@@ -518,7 +608,9 @@ public actor AsyncHTTPClientTransport: Transport {
             let challenge = HTTPAuthorizationChallenge(
                 statusCode: status, headers: responseHeaders, endpoint: endpoint,
                 operationKey: operationKey, sentAuthorization: sentAuthorization)
-            let result = try await authorizer.handleChallenge(challenge, session: configuration.authorizationSession)
+            let result = try await authorizing(requestID) {
+                try await authorizer.handleChallenge(challenge, session: self.configuration.authorizationSession)
+            }
             guard result.shouldRetry else {
                 throw MCPError.transportError(HTTPStatusError(statusCode: status, headers: responseHeaders))
             }
@@ -536,31 +628,34 @@ public actor AsyncHTTPClientTransport: Transport {
         }
     }
 
-    /// Handles a non-2xx reply: delivers a JSON-RPC error body when allowed, otherwise throws.
-    private func fail(
-        _ response: HTTPClientResponse, status: Int, contentType: String, sentSessionID: String?,
-        deliversErrorBody: Bool
-    ) async throws {
-        let headers = Self.dictionary(response.headers)
-        if status == 404, let sentSessionID {
-            if sessionID == sentSessionID {
-                sessionID = nil
-                standaloneStream?.cancel()
-                standaloneStream = nil
-            }
-            throw MCPError.transportError(HTTPStatusError(statusCode: status, headers: headers, isSessionExpired: true))
+    /// The error of a non-2xx reply. A `404` for a request that carried the current session
+    /// ends that session and its GET stream.
+    private func statusFailure(status: Int, headers: HTTPHeaders, sentSessionID: String?) -> MCPError {
+        let fields = Self.dictionary(headers)
+        guard status == 404, let sentSessionID else {
+            return .transportError(HTTPStatusError(statusCode: status, headers: fields))
         }
-        if deliversErrorBody, contentType.hasPrefix("application/json"),
+        if sessionID == sentSessionID {
+            sessionID = nil
+            standaloneStream?.cancel()
+            standaloneStream = nil
+        }
+        return .transportError(HTTPStatusError(statusCode: status, headers: fields, isSessionExpired: true))
+    }
+
+    /// Delivers the body of a non-2xx reply when it is a JSON-RPC response, such as the
+    /// `-32601` of a 2026-07-28 server.
+    ///
+    /// - Returns: Whether the body was delivered.
+    private func deliverErrorBody(of response: HTTPClientResponse, contentType: String) async -> Bool {
+        guard contentType.hasPrefix("application/json"),
             let buffer = try? await response.body.collect(upTo: min(configuration.maximumMessageBytes, 1 << 20))
-        {
-            let data = Data(buffer.readableBytesView)
-            let probes = MessageProbe.probe(data)
-            if !probes.isEmpty, probes.allSatisfy(\.isResponse) {
-                continuation.yield(data)
-                return
-            }
-        }
-        throw MCPError.transportError(HTTPStatusError(statusCode: status, headers: headers))
+        else { return false }
+        let data = Data(buffer.readableBytesView)
+        let probes = MessageProbe.probe(data)
+        guard !probes.isEmpty, probes.allSatisfy(\.isResponse) else { return false }
+        continuation.yield(data)
+        return true
     }
 
     private func collect(_ body: HTTPClientResponse.Body) async throws -> ByteBuffer {
@@ -596,6 +691,45 @@ public actor AsyncHTTPClientTransport: Transport {
         }
     }
 
+    // MARK: Authorization time
+
+    struct AuthorizationTime {
+        var active = 0
+        var intervals: [(start: ContinuousClock.Instant, end: ContinuousClock.Instant)] = []
+        var waiters: [CheckedContinuation<Void, Never>] = []
+    }
+
+    /// The most requests whose authorization time is kept.
+    static let authorizationTimeLimit = 256
+
+    /// Runs `body` as authorization work for request `id`, recording its time.
+    private func authorizing<T: Sendable>(_ id: ID?, _ body: () async throws -> T) async throws -> T {
+        guard let id else { return try await body() }
+        if authorizationTimes[id] == nil {
+            authorizationTimeOrder.append(id)
+            if authorizationTimeOrder.count > Self.authorizationTimeLimit {
+                let oldest = authorizationTimeOrder.removeFirst()
+                if authorizationTimes[oldest]?.active == 0 { authorizationTimes[oldest] = nil }
+            }
+        }
+        authorizationTimes[id, default: AuthorizationTime()].active += 1
+        let start = ContinuousClock.now
+        defer {
+            authorizationTimes[id]?.active -= 1
+            authorizationTimes[id]?.intervals.append((start, max(start, ContinuousClock.now)))
+            if authorizationTimes[id]?.active == 0, let waiters = authorizationTimes[id]?.waiters {
+                authorizationTimes[id]?.waiters = []
+                for waiter in waiters { waiter.resume() }
+            }
+        }
+        return try await body()
+    }
+
+    private func waitForAuthorization(of id: ID) async {
+        guard let time = authorizationTimes[id], time.active > 0 else { return }
+        await withCheckedContinuation { authorizationTimes[id]?.waiters.append($0) }
+    }
+
     // MARK: Helpers
 
     static func delay(retry: Int?, failures: Int) -> Duration {
@@ -612,15 +746,35 @@ public actor AsyncHTTPClientTransport: Transport {
         return result
     }
 
-    /// Authorization only goes to `https`, or to `http` on a loopback host, and never to
-    /// a URL with a fragment.
+    /// Authorization only goes to `https`, or to `http` on `localhost`, `127.0.0.1` or `::1`,
+    /// and never to a URL with a fragment: the official transport's rule.
+    ///
+    /// - Throws: `MCPError.transportError(_:)` wrapping an
+    ///   `OAuthAuthorizationError` with code `insecureEndpoint`, or `invalidResourceURI`
+    ///   for a URL without a host or with a fragment.
     static func requireAuthorizableEndpoint(_ url: URL) throws {
-        let scheme = url.scheme?.lowercased()
-        let host = url.host?.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
-        let isLoopback = host == "localhost" || host == "::1" || (host?.hasPrefix("127.") ?? false)
-        guard url.fragment == nil, scheme == "https" || (scheme == "http" && isLoopback) else {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+            let scheme = components.scheme?.lowercased(),
+            let host = components.host?.lowercased(), !host.isEmpty,
+            components.fragment == nil
+        else {
             throw MCPError.transportError(
-                MCPError.internalError("Refusing to authorize a request to \(url.scheme ?? "?")://\(url.host ?? "?")"))
+                OAuthAuthorizationError(code: .invalidResourceURI, context: "MCP endpoint", url: redacted(url)))
         }
+        let isLoopback = ["localhost", "127.0.0.1", "::1", "[::1]"].contains(host)
+        guard scheme == "https" || (scheme == "http" && isLoopback) else {
+            throw MCPError.transportError(
+                OAuthAuthorizationError(code: .insecureEndpoint, context: "MCP endpoint", url: redacted(url)))
+        }
+    }
+
+    /// `url` without user information, query or fragment, which can carry secrets.
+    static func redacted(_ url: URL) -> String {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return "<url>" }
+        components.user = nil
+        components.password = nil
+        components.query = nil
+        components.fragment = nil
+        return components.string ?? "<url>"
     }
 }
