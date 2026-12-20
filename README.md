@@ -1,5 +1,14 @@
-# Swift MCP Extensions
+<!-- swift-banner:start -->
+<h1 align="center" id="swift-mcp-extensions">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Identity/compact/dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="Docs/Identity/compact/light.svg">
+    <img alt="Swift MCP Extensions" src="Docs/Identity/compact/light.png" width="100%">
+  </picture>
+</h1>
+<!-- swift-banner:end -->
 
+[![Release](https://img.shields.io/github/v/release/ThorFuchs/Swift-MCP-Extensions)](https://github.com/ThorFuchs/Swift-MCP-Extensions/releases/latest)
 [![CI](https://github.com/ThorFuchs/Swift-MCP-Extensions/actions/workflows/ci.yml/badge.svg)](https://github.com/ThorFuchs/Swift-MCP-Extensions/actions/workflows/ci.yml)
 [![Official conformance](https://github.com/ThorFuchs/Swift-MCP-Extensions/actions/workflows/conformance.yml/badge.svg)](https://github.com/ThorFuchs/Swift-MCP-Extensions/actions/workflows/conformance.yml)
 [![Swift versions](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2FThorFuchs%2FSwift-MCP-Extensions%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/ThorFuchs/Swift-MCP-Extensions)
