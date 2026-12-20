@@ -10,27 +10,100 @@ public enum ToolSchemaKind: String, Sendable, Hashable {
 }
 
 /// A failure of tool schema validation.
-public enum ToolSchemaValidationError: Error, Sendable, Hashable, CustomStringConvertible {
-    /// The tool's schema cannot be compiled by the validator.
-    case unusableSchema(tool: String, kind: ToolSchemaKind, reason: String)
+///
+/// Match on ``code``; new codes can be added in a minor release, so a `switch` over
+/// codes needs a `default` branch.
+public struct ToolSchemaValidationError: Error, Sendable, Hashable, CustomStringConvertible {
+    /// What went wrong.
+    public struct Code: Hashable, Sendable, CustomStringConvertible {
+        private enum Value: Hashable, Sendable {
+            case unusableSchema, invalidArguments, missingStructuredContent, invalidStructuredContent
+        }
+        private let value: Value
+        private init(_ value: Value) { self.value = value }
+
+        /// The tool's schema cannot be compiled by the validator.
+        public static let unusableSchema = Code(.unusableSchema)
+        /// The arguments do not conform to the tool's `inputSchema`.
+        public static let invalidArguments = Code(.invalidArguments)
+        /// A successful result of a tool with an `outputSchema` has no `structuredContent`.
+        public static let missingStructuredContent = Code(.missingStructuredContent)
+        /// The result's `structuredContent` does not conform to the tool's `outputSchema`.
+        public static let invalidStructuredContent = Code(.invalidStructuredContent)
+
+        /// The code's name, such as `invalidArguments`.
+        public var description: String { "\(value)" }
+    }
+
+    /// What went wrong.
+    public var code: Code
+    /// The tool's name.
+    public var tool: String
+    /// The schema concerned.
+    public var kind: ToolSchemaKind
+    /// The failing keywords, for ``Code/invalidArguments`` and
+    /// ``Code/invalidStructuredContent``; otherwise empty.
+    public var issues: [SchemaValidationIssue]
+    /// Why the schema cannot be used, for ``Code/unusableSchema``; otherwise `nil`.
+    public var reason: String?
+
+    /// Creates an error.
+    ///
+    /// - Parameters:
+    ///   - code: What went wrong.
+    ///   - tool: The tool's name.
+    ///   - kind: The schema concerned.
+    ///   - issues: The failing keywords.
+    ///   - reason: Why the schema cannot be used.
+    public init(
+        _ code: Code, tool: String, kind: ToolSchemaKind, issues: [SchemaValidationIssue] = [], reason: String? = nil
+    ) {
+        self.code = code
+        self.tool = tool
+        self.kind = kind
+        self.issues = issues
+        self.reason = reason
+    }
+
+    /// The tool's `kind` schema cannot be compiled by the validator, for `reason`.
+    ///
+    /// - Returns: An error with the code ``Code/unusableSchema``.
+    public static func unusableSchema(tool: String, kind: ToolSchemaKind, reason: String) -> Self {
+        Self(.unusableSchema, tool: tool, kind: kind, reason: reason)
+    }
+
     /// The arguments do not conform to the tool's `inputSchema`.
-    case invalidArguments(tool: String, issues: [SchemaValidationIssue])
+    ///
+    /// - Returns: An error with the code ``Code/invalidArguments``.
+    public static func invalidArguments(tool: String, issues: [SchemaValidationIssue]) -> Self {
+        Self(.invalidArguments, tool: tool, kind: .input, issues: issues)
+    }
+
     /// A successful result of a tool with an `outputSchema` has no `structuredContent`.
-    case missingStructuredContent(tool: String)
+    ///
+    /// - Returns: An error with the code ``Code/missingStructuredContent``.
+    public static func missingStructuredContent(tool: String) -> Self {
+        Self(.missingStructuredContent, tool: tool, kind: .output)
+    }
+
     /// The result's `structuredContent` does not conform to the tool's `outputSchema`.
-    case invalidStructuredContent(tool: String, issues: [SchemaValidationIssue])
+    ///
+    /// - Returns: An error with the code ``Code/invalidStructuredContent``.
+    public static func invalidStructuredContent(tool: String, issues: [SchemaValidationIssue]) -> Self {
+        Self(.invalidStructuredContent, tool: tool, kind: .output, issues: issues)
+    }
 
     /// A message that names the tool, the schema and the failing keywords.
     public var description: String {
-        switch self {
-        case .unusableSchema(let tool, let kind, let reason):
-            "The \(kind.rawValue) of tool \(tool) cannot be used: \(reason)"
-        case .invalidArguments(let tool, let issues):
+        switch code {
+        case .unusableSchema:
+            "The \(kind.rawValue) of tool \(tool) cannot be used: \(reason ?? "unknown reason")"
+        case .invalidArguments:
             "The arguments of tool \(tool) do not match its inputSchema" + Self.list(issues)
-        case .missingStructuredContent(let tool):
+        case .missingStructuredContent:
             "The result of tool \(tool) has no structuredContent, but the tool declares an outputSchema"
-        case .invalidStructuredContent(let tool, let issues):
-            "The structuredContent of tool \(tool) does not match its outputSchema" + Self.list(issues)
+        default:
+            "The structuredContent of tool \(tool) does not match its \(kind.rawValue)" + Self.list(issues)
         }
     }
 
@@ -53,7 +126,7 @@ public struct ToolSchemaValidation: Sendable {
 
     /// Compiles the tool's `inputSchema` and, when present, its `outputSchema`.
     ///
-    /// - Throws: ``ToolSchemaValidationError/unusableSchema(tool:kind:reason:)``
+    /// - Throws: ``ToolSchemaValidationError/Code/unusableSchema``
     ///   when the validator cannot compile a schema.
     public init(tool: Tool, validator: some ToolSchemaValidator) throws {
         self.tool = tool
@@ -83,7 +156,7 @@ public struct ToolSchemaValidation: Sendable {
 
     /// Checks arguments and throws when they do not conform.
     ///
-    /// - Throws: ``ToolSchemaValidationError/invalidArguments(tool:issues:)``,
+    /// - Throws: ``ToolSchemaValidationError/Code/invalidArguments``,
     ///   or the validator's operational error.
     public func requireValidArguments(_ arguments: [String: Value]?) throws {
         let result = try validateArguments(arguments)
@@ -95,7 +168,7 @@ public struct ToolSchemaValidation: Sendable {
     /// Whether a `tools/call` result is one the `outputSchema` applies to:
     /// a finished, successful result. Error results, input requests and
     /// task handles are not checked.
-    public static func appliesOutputSchema(to result: CallTool.Result) -> Bool {
+    static func appliesOutputSchema(to result: CallTool.Result) -> Bool {
         !result.isError && result.task == nil && result.inputRequirement == nil
     }
 
@@ -104,7 +177,7 @@ public struct ToolSchemaValidation: Sendable {
     /// Returns `nil` when nothing is checked: the tool has no `outputSchema`,
     /// or the result is an error, an input request or a task handle.
     ///
-    /// - Throws: ``ToolSchemaValidationError/missingStructuredContent(tool:)``
+    /// - Throws: ``ToolSchemaValidationError/Code/missingStructuredContent``
     ///   when a checked result has no `structuredContent`, or the validator's
     ///   operational error.
     public func validateResult(_ result: CallTool.Result) throws -> SchemaValidationResult? {
@@ -117,8 +190,8 @@ public struct ToolSchemaValidation: Sendable {
 
     /// Checks a result and throws when its `structuredContent` does not conform.
     ///
-    /// - Throws: ``ToolSchemaValidationError/missingStructuredContent(tool:)``,
-    ///   ``ToolSchemaValidationError/invalidStructuredContent(tool:issues:)``,
+    /// - Throws: ``ToolSchemaValidationError/Code/missingStructuredContent``,
+    ///   ``ToolSchemaValidationError/Code/invalidStructuredContent``,
     ///   or the validator's operational error.
     public func requireValidResult(_ result: CallTool.Result) throws {
         guard let verdict = try validateResult(result), !verdict.isValid else { return }

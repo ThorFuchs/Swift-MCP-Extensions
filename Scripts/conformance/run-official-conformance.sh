@@ -27,8 +27,7 @@ git -C "$work" apply "$root/Scripts/conformance/everything-server-sqlite.patch" 
 cp "$root/Sources/MCPTaskStoreSQLite/SQLiteTaskStore.swift" "$work/conformance/everything-server/"
 
 cd "$work"
-# The store's source is guarded by the SQLite trait's condition; define it here.
-swift build --product mcp-everything-server -Xswiftc -DSQLite
+swift build --product mcp-everything-server
 swift build --product mcp-everything-client
 bin=$(swift build --show-bin-path)
 status=0

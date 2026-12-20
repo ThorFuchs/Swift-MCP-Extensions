@@ -63,11 +63,6 @@ body:
     validations:
       required: true
   - type: input
-    id: traits
-    attributes:
-      label: Enabled package traits
-      placeholder: none, SQLite, JSONSchema
-  - type: input
     id: protocol
     attributes:
       label: MCP protocol revision in use

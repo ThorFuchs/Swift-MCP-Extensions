@@ -5,8 +5,7 @@ import MCP
 ///
 /// The official SDK carries schemas as `Value` and does not validate them
 /// (SEP-1613 is partial upstream). Conform a type to this protocol to plug in
-/// any engine. With the `JSONSchema` package trait, ``SwiftJSONSchemaValidator``
-/// is a ready-made, offline, Draft 2020-12 engine built on Swift-JSON.
+/// any engine. ``SwiftJSONSchemaValidator`` is a ready-made, offline, Draft 2020-12 engine built on Swift-JSON.
 public protocol ToolSchemaValidator: Sendable {
     /// Prepares a schema once, so that each later check reuses it.
     ///

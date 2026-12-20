@@ -33,7 +33,7 @@ What it adds over plain routes:
 - A server-sent event stream ends as soon as its client goes away, instead of
   at the next keep-alive write. This needs ``MCPRequestContext`` (or another
   ``MCPConnectionAwareRequestContext``) and the `.mcpHTTP1()` or `.mcpTLS(...)`
-  server builder, which add an ``MCPConnectionWatcher`` to each connection.
+  server builder, which watch each connection for the client leaving.
 - Graceful shutdown ends open streams, so the application does not wait for
   them.
 - `.mcpTLS(...)` closes TLS connections promptly; see <doc:HostingOverTLS>.
@@ -56,8 +56,3 @@ What it adds over plain routes:
 ### Connections
 
 - ``MCPConnectionAwareRequestContext``
-- ``MCPConnectionWatcher``
-
-### Building your own routes
-
-- ``MCPHummingbirdBridge``

@@ -33,7 +33,7 @@ under **Settings**; this page records what they should be and why.
    bot opens the pull request to the package list.
 3. After the first build, check the compatibility matrix and the
    documentation of each target listed in `.spi.yml`. The index builds
-   without package traits, so `MCPTaskStoreSQLite` shows articles only.
+   with every product's full API.
 
 ## Branch protection for `main` (ruleset)
 
@@ -41,22 +41,25 @@ Under **Settings → Rules → Rulesets**, a branch ruleset targeting the defaul
 branch:
 
 - Restrict deletions; block force pushes.
-- Require a pull request before merging: 1 approval, dismiss stale approvals
-  on new commits, require review from Code Owners, require conversation
-  resolution.
+- Require a pull request before merging, with conversation resolution.
+  Required approvals: 0 while the repository has one maintainer. GitHub never
+  lets the author of a pull request approve it, so with one maintainer who is
+  also the author, "1 approval" or "require review from Code Owners" blocks
+  every merge (the bypass list is empty). Raise it to 1, with Code Owners and
+  "dismiss stale approvals", once a second maintainer joins.
 - Require status checks to pass, branch up to date before merging. Required
   checks (names as CI reports them):
-  - `Linux, Swift 6.2.3, debug, traits none`
-  - `Linux, Swift 6.2.3, release, traits none`
-  - `Linux, Swift 6.4.4, debug, traits none`
-  - `Linux, Swift 6.4.4, debug, traits SQLite`
-  - `Linux, Swift 6.4.4, debug, traits JSONSchema`
-  - `Linux, Swift 6.4.4, debug, traits SQLite,JSONSchema`
-  - `Linux, Swift 6.4.4, release, traits SQLite,JSONSchema`
-  - `macOS, Xcode 26, traits none`
+  - `Linux, Swift 6.2.3, debug`
+  - `Linux, Swift 6.2.3, release`
+  - `Linux, Swift 6.4.4, debug`
+  - `Linux, Swift 6.4.4, release`
+  - `macOS, Xcode 26`
   - `Documentation (DocC, warnings as errors, every public symbol documented)`
   - `Coverage (every product at or above 90% of lines)`
-- Require signed commits: recommended once every maintainer signs.
+  - `API breakage against the last tag (reports only before 1.0)`
+- Require signed commits: on. Commits made in the GitHub web interface, by
+  GitHub's merge button and by Claude Code's cloud sessions are signed by
+  GitHub; a maintainer without a signing key pushes through a pull request.
 - Bypass list: empty. Maintainers merge through pull requests like everyone
   else.
 

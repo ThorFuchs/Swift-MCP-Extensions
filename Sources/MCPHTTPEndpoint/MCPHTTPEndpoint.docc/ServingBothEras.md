@@ -24,9 +24,9 @@ the server keeps state per session.
 | No session and not `initialize` | `400` |
 | Before ``MCPHTTPEndpoint/MCPHTTPEndpoint/start()`` or after ``MCPHTTPEndpoint/MCPHTTPEndpoint/stop()`` | `503` |
 
-``MCPHTTPEndpoint/MCPHTTPEndpoint/Eras`` narrows this: ``MCPHTTPEndpoint/MCPHTTPEndpoint/Eras/statelessOnly``
+``MCPHTTPEndpoint/MCPHTTPEndpoint/ProtocolEras`` narrows this: ``MCPHTTPEndpoint/MCPHTTPEndpoint/ProtocolEras/statelessOnly``
 answers handshake requests with `400`, and
-``MCPHTTPEndpoint/MCPHTTPEndpoint/Eras/handshakeOnly`` hands per-request requests to the
+``MCPHTTPEndpoint/MCPHTTPEndpoint/ProtocolEras/handshakeOnly`` hands per-request requests to the
 session pipeline, which answers them as the SDK's stateful transport does.
 
 ### Servers

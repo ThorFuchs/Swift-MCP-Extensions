@@ -10,7 +10,7 @@ import Tracing
 /// Wrap the transport you hand to `Server.start(transport:)` or `Client.connect(transport:)`:
 ///
 /// ```swift
-/// let telemetry = MCPTelemetry(configuration: .init(networkTransport: "pipe"))
+/// let telemetry = MCPTelemetry(configuration: .init(networkTransport: .pipe))
 /// let transport = ObservedTransport(wrapping: StdioTransport(), role: .server, telemetry: telemetry)
 /// try await server.start(transport: transport)
 /// ```
@@ -334,7 +334,7 @@ public actor ObservedTransport: TransportWrapper {
             if configuration.recordsResourceURIs, let uri = message.resourceURI { attributes[Attribute.resourceURI] = uri }
             if let version = protocolVersion(of: message) ?? negotiatedVersion { attributes[Attribute.protocolVersion] = version }
             if let sessionID { attributes[Attribute.sessionID] = sessionID }
-            if let transport = configuration.networkTransport { attributes[Attribute.networkTransport] = transport }
+            if let transport = configuration.networkTransport { attributes[Attribute.networkTransport] = transport.rawValue }
             if let name = configuration.networkProtocolName { attributes[Attribute.networkProtocolName] = name }
         }
         return span
@@ -375,7 +375,7 @@ public actor ObservedTransport: TransportWrapper {
     private func commonDimensions(protocolVersion: String?) -> [(String, String)] {
         var dimensions: [(String, String)] = []
         if let protocolVersion { dimensions.append((Attribute.protocolVersion, protocolVersion)) }
-        if let transport = telemetry.configuration.networkTransport { dimensions.append((Attribute.networkTransport, transport)) }
+        if let transport = telemetry.configuration.networkTransport { dimensions.append((Attribute.networkTransport, transport.rawValue)) }
         if let name = telemetry.configuration.networkProtocolName { dimensions.append((Attribute.networkProtocolName, name)) }
         return dimensions
     }

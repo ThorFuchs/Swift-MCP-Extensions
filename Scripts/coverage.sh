@@ -8,9 +8,6 @@
 # Usage: Scripts/coverage.sh [threshold-percent] [-- extra swift test arguments]
 #   threshold-percent  default: 90 (line coverage)
 #
-# On Swift 6.4 or later the SQLite and JSONSchema traits are enabled, so every
-# product is measured; on 6.2 MCPTaskStoreSQLite and SwiftJSONSchemaValidator
-# are not built and are left out.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -19,15 +16,10 @@ threshold=${1:-90}
 shift || true
 [ "${1:-}" = "--" ] && shift
 
-swift_minor=$(swift --version 2>/dev/null | sed -nE 's/.*Swift version ([0-9]+)\.([0-9]+).*/\1\2/p' | head -1)
-traits=()
-if [ "${swift_minor:-0}" -ge 64 ]; then
-  traits=(--traits SQLite,JSONSchema)
-fi
 
-swift test --enable-code-coverage ${traits[@]+"${traits[@]}"} "$@"
+swift test --enable-code-coverage "$@"
 # SwiftPM exports the merged profile of every test binary as JSON.
-codecov=$(swift test --show-codecov-path ${traits[@]+"${traits[@]}"} "$@")
+codecov=$(swift test --show-codecov-path "$@")
 cp "$codecov" "$root/.build/coverage.json"
 
 python3 - "$root" "$threshold" <<'PY'

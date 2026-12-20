@@ -494,6 +494,11 @@ struct AuthorizationTimeTests {
     /// Answers 401 until the request carries `Bearer fresh`; its challenge handler takes 300 ms.
     private final class SlowAuthorizer: HTTPClientAuthorizer {
         private let token = Mutex("stale")
+        /// Yields once the challenge is being answered, so a test can wait for that
+        /// instead of guessing how long the 401 round trip takes under load.
+        let challengeStarted: AsyncStream<Void>
+        private let started: AsyncStream<Void>.Continuation
+        init() { (challengeStarted, started) = AsyncStream.makeStream() }
         var maximumAuthorizationAttempts: Int { 2 }
         func authorizationHeaders(for url: URL, method: String) async throws -> [String: String] {
             ["Authorization": "Bearer \(token.withLock { $0 })"]
@@ -501,6 +506,7 @@ struct AuthorizationTimeTests {
         func handleChallenge(_ challenge: HTTPAuthorizationChallenge, session: URLSession) async throws
             -> HTTPChallengeResult
         {
+            started.yield()
             try await Task.sleep(for: .milliseconds(300))
             token.withLock { $0 = "fresh" }
             return .retry
@@ -527,13 +533,15 @@ struct AuthorizationTimeTests {
             recorded.headers["authorization"] == "Bearer fresh"
                 ? json(#"{"jsonrpc":"2.0","id":1,"result":{}}"#) : Response(status: .unauthorized)
         }
-        let transport = AsyncHTTPClientTransport(endpoint: server.url, configuration: .init(authorizer: SlowAuthorizer()))
+        let authorizer = SlowAuthorizer()
+        let transport = AsyncHTTPClientTransport(endpoint: server.url, configuration: .init(authorizer: authorizer))
         try await transport.connect()
         let start = ContinuousClock.now
         #expect(await transport.authorizationDuration(of: 1, since: start) == .zero)
         #expect(await transport.authorizationEnd(of: 1) == nil)
         let send = Task { try await transport.send(request(1)) }
-        try await Task.sleep(for: .milliseconds(150))
+        var started = authorizer.challengeStarted.makeAsyncIterator()
+        _ = await started.next()
         // The challenge is being answered: this waits for it.
         let end = try #require(await transport.authorizationEnd(of: 1))
         #expect(end - start >= .milliseconds(300))

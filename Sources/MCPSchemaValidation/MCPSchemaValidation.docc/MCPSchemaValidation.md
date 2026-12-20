@@ -16,10 +16,9 @@ checks them:
   call through ``MCP/Client/callTool(name:arguments:meta:validatingWith:checksArguments:)``.
 
 The schema engine is pluggable: anything that conforms to
-``ToolSchemaValidator``. With the `JSONSchema` package trait (Swift 6.4),
-``SwiftJSONSchemaValidator`` is a ready-made engine: offline, Draft 2020-12,
-with finite work limits. Without the trait, SwiftPM never loads its
-dependencies and the module builds on Swift 6.2 for an engine of your own.
+``ToolSchemaValidator``. ``SwiftJSONSchemaValidator`` is a ready-made engine:
+offline, Draft 2020-12, with finite work limits; bring your own engine by
+conforming to the protocol.
 
 ```swift
 import MCP

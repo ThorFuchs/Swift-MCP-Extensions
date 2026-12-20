@@ -38,5 +38,5 @@ func respond(to frameworkRequest: FrameworkRequest) async throws -> FrameworkRes
 ```
 
 `MCPHummingbird` is a complete adapter to read alongside this article: its
-`MCPHummingbirdBridge` converts requests and responses, and its connection
+internal `MCPHummingbirdBridge` converts requests and responses, and its connection
 watcher ends a stream as soon as the client's side of the connection closes.

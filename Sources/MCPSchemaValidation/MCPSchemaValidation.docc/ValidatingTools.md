@@ -4,17 +4,6 @@ Refuse bad arguments before a handler runs, and bad results before they leave.
 
 ## Overview
 
-### Enable the engine
-
-``SwiftJSONSchemaValidator`` needs the `JSONSchema` package trait and Swift 6.4:
-
-```swift
-.package(url: "https://github.com/ThorFuchs/Swift-MCP-Extensions.git", from: "0.1.0",
-         traits: ["JSONSchema"]),
-// ...
-.product(name: "MCPSchemaValidation", package: "Swift-MCP-Extensions"),
-```
-
 ### On a server
 
 ```swift

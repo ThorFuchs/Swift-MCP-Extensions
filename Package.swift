@@ -8,11 +8,8 @@ import PackageDescription
 // version; each heavy dependency lives in exactly one product; no product
 // re-exports official types.
 //
-// Swift 6.2 is the floor, as for the official SDK. Swift-SQLite needs Swift 6.4,
-// so `MCPTaskStoreSQLite` sits behind the opt-in `SQLite` trait: without it,
-// SwiftPM never loads Swift-SQLite and 6.2 toolchains build the other products.
-// Swift-JSON needs Swift 6.4 too: the `JSONSchema` trait adds its validator to
-// `MCPSchemaValidation`, whose validation API builds on 6.2 without it.
+// Swift 6.2 is the floor, as for the official SDK, and every product builds on
+// it, dependencies included (Swift-SQLite 1.7 and Swift-JSON 1.14 or later).
 let package = Package(
     name: "swift-mcp-extensions",
     platforms: [.macOS(.v15), .iOS(.v18)],
@@ -25,19 +22,10 @@ let package = Package(
         .library(name: "MCPObservability", targets: ["MCPObservability"]),
         .library(name: "MCPServiceLifecycle", targets: ["MCPServiceLifecycle"]),
     ],
-    traits: [
-        .trait(
-            name: "SQLite",
-            description: "MCPTaskStoreSQLite, a durable TaskStore on Swift-SQLite (needs Swift 6.4)."),
-        .trait(
-            name: "JSONSchema",
-            description: "SwiftJSONSchemaValidator in MCPSchemaValidation, on Swift-JSON (needs Swift 6.4)."),
-        .default(enabledTraits: []),
-    ],
     dependencies: [
         .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", .upToNextMajor(from: "1.0.0")),
-        .package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", .upToNextMajor(from: "1.6.0")),
-        .package(url: "https://github.com/ThorFuchs/Swift-JSON.git", .upToNextMajor(from: "1.13.0")),
+        .package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", .upToNextMajor(from: "1.7.0")),
+        .package(url: "https://github.com/ThorFuchs/Swift-JSON.git", .upToNextMajor(from: "1.14.0")),
         .package(url: "https://github.com/hummingbird-project/hummingbird.git", .upToNextMajor(from: "2.29.0")),
         .package(url: "https://github.com/apple/swift-nio.git", .upToNextMajor(from: "2.105.2")),
         .package(url: "https://github.com/apple/swift-nio-ssl.git", .upToNextMajor(from: "2.39.1")),
@@ -53,7 +41,7 @@ let package = Package(
             name: "MCPTaskStoreSQLite",
             dependencies: [
                 .product(name: "MCP", package: "swift-sdk"),
-                .product(name: "SQLiteSwift", package: "Swift-SQLite", condition: .when(traits: ["SQLite"])),
+                .product(name: "SQLiteSwift", package: "Swift-SQLite"),
             ],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
@@ -162,7 +150,7 @@ let package = Package(
             dependencies: [
                 "MCPTaskStoreSQLite",
                 .product(name: "MCP", package: "swift-sdk"),
-                .product(name: "SQLiteSwift", package: "Swift-SQLite", condition: .when(traits: ["SQLite"])),
+                .product(name: "SQLiteSwift", package: "Swift-SQLite"),
             ],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
@@ -170,8 +158,8 @@ let package = Package(
             name: "MCPSchemaValidation",
             dependencies: [
                 .product(name: "MCP", package: "swift-sdk"),
-                .product(name: "JSON", package: "Swift-JSON", condition: .when(traits: ["JSONSchema"])),
-                .product(name: "JSONSchema", package: "Swift-JSON", condition: .when(traits: ["JSONSchema"])),
+                .product(name: "JSON", package: "Swift-JSON"),
+                .product(name: "JSONSchema", package: "Swift-JSON"),
             ],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
@@ -180,7 +168,7 @@ let package = Package(
             dependencies: [
                 "MCPSchemaValidation",
                 .product(name: "MCP", package: "swift-sdk"),
-                .product(name: "JSON", package: "Swift-JSON", condition: .when(traits: ["JSONSchema"])),
+                .product(name: "JSON", package: "Swift-JSON"),
             ],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),

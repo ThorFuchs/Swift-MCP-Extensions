@@ -21,21 +21,32 @@ import MCP
 /// its server-sent events. Call ``start()`` before the first request and ``stop()``
 /// when the server shuts down.
 public actor MCPHTTPEndpoint {
-    /// Which protocol eras the endpoint serves.
-    public enum Eras: Sendable, Hashable {
+    /// Which protocol eras the endpoint serves: the per-request 2026-07-28 revision,
+    /// handshake sessions, or both.
+    ///
+    /// A struct rather than an enum so that a later protocol revision can add an era
+    /// in a minor release.
+    public struct ProtocolEras: Sendable, Hashable, CustomStringConvertible {
+        enum Value: Hashable, Sendable { case all, statelessOnly, handshakeOnly }
+        let value: Value
+        private init(_ value: Value) { self.value = value }
+
         /// 2026-07-28 per-request requests and handshake sessions.
-        case all
+        public static let all = ProtocolEras(.all)
         /// Only the stateless revision; handshake requests get 400.
-        case statelessOnly
+        public static let statelessOnly = ProtocolEras(.statelessOnly)
         /// Only handshake sessions; stateless requests go to the session pipeline,
         /// which answers them as the SDK's stateful transport does.
-        case handshakeOnly
+        public static let handshakeOnly = ProtocolEras(.handshakeOnly)
+
+        /// The value's name, such as `statelessOnly`.
+        public var description: String { "\(value)" }
     }
 
     /// How the endpoint behaves.
     public struct Configuration: Sendable {
-        /// The eras served. Default ``Eras/all``.
-        public var eras: Eras
+        /// The eras served. Default ``ProtocolEras/all``.
+        public var eras: ProtocolEras
         /// Checks the `Host` and `Origin` headers of every request. Required: an
         /// endpoint reachable from a browser must refuse other origins (DNS
         /// rebinding). Use `OriginValidator.localhost(port:)` for a local server.
@@ -68,7 +79,7 @@ public actor MCPHTTPEndpoint {
         ///   - sessionPrincipal: See ``sessionPrincipal``.
         public init(
             originValidator: OriginValidator,
-            eras: Eras = .all,
+            eras: ProtocolEras = .all,
             additionalValidators: [any HTTPRequestValidator] = [],
             maximumSessions: Int = 100,
             sessionIdleTimeout: Duration = .seconds(600),
@@ -325,8 +336,42 @@ public actor MCPHTTPEndpoint {
     }
 }
 
-/// Errors of ``MCPHTTPEndpoint``.
-public enum MCPHTTPEndpointError: Error, Hashable, Sendable {
+/// An error of ``MCPHTTPEndpoint``.
+///
+/// Match on ``code``; new codes can be added in a minor release, so a `switch` over
+/// codes needs a `default` branch.
+public struct MCPHTTPEndpointError: Error, Hashable, Sendable, CustomStringConvertible {
+    /// What went wrong.
+    public struct Code: Hashable, Sendable, CustomStringConvertible {
+        private enum Value: Hashable, Sendable { case alreadyStarted }
+        private let value: Value
+        private init(_ value: Value) { self.value = value }
+
+        /// ``MCPHTTPEndpoint/start()`` was called twice.
+        public static let alreadyStarted = Code(.alreadyStarted)
+
+        /// The code's name, such as `alreadyStarted`.
+        public var description: String { "\(value)" }
+    }
+
+    /// What went wrong.
+    public var code: Code
+    /// A description for logs.
+    public var message: String
+
+    /// Creates an error.
+    ///
+    /// - Parameters:
+    ///   - code: What went wrong.
+    ///   - message: A description for logs.
+    public init(_ code: Code, _ message: String) {
+        self.code = code
+        self.message = message
+    }
+
     /// ``MCPHTTPEndpoint/start()`` was called twice.
-    case alreadyStarted
+    public static var alreadyStarted: Self { Self(.alreadyStarted, "The endpoint was already started") }
+
+    /// `code: message`.
+    public var description: String { "\(code): \(message)" }
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-#if JSONSchema
+import Foundation
 import JSON
 import MCP
 @testable import MCPSchemaValidation
@@ -53,14 +53,23 @@ struct SwiftJSONSchemaValidatorTests {
         #expect(!(try compiled.validate(["city": "O"]).isValid))
     }
 
+    @Test("Limit presets map to Swift-JSON's limits and describe themselves")
+    func limitPresets() throws {
+        let presets: [SwiftJSONSchemaValidator.Limits] = [.conservative, .balanced, .generous]
+        #expect(presets.map(\.description) == ["conservative", "balanced", "generous"])
+        #expect(presets.map(\.json) == [JSONLimits.conservative, .balanced, .offline])
+        let validator = try SwiftJSONSchemaValidator(options: .init(compileLimits: .conservative, validationLimits: .generous))
+        #expect(validator.options.compileLimits == .conservative)
+    }
+
     @Test("A schema that declares another dialect is unusable, not silently reinterpreted")
     func otherDialect() {
         let tool = Tool(name: "legacy", inputSchema: ["$schema": "http://json-schema.org/draft-07/schema#", "type": "object"])
         do {
             _ = try ToolSchemaValidation(tool: tool, validator: engine)
             Issue.record("draft-07 must not compile as 2020-12")
-        } catch let ToolSchemaValidationError.unusableSchema(name, kind, _) {
-            #expect(name == "legacy" && kind == .input)
+        } catch let error as ToolSchemaValidationError where error.code == .unusableSchema {
+            #expect(error.tool == "legacy" && error.kind == .input && error.reason != nil)
         } catch { Issue.record("unexpected \(error)") }
         // The explicit 2020-12 dialect is accepted.
         #expect((try? engine.compile(["$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object"])) != nil)
@@ -105,6 +114,58 @@ struct SwiftJSONSchemaValidatorTests {
         }
     }
 
+    @Test("Deep values convert or are refused on a small stack")
+    func depthOnSmallStack() async throws {
+        // Nests `levels` containers, alternating arrays and objects, around a leaf.
+        func nested(_ levels: Int) -> Value {
+            var value: Value = .string("leaf")
+            for level in 0..<levels {
+                value = level.isMultiple(of: 2) ? .array([value, .int(level)]) : ["b": value, "a": .int(level)]
+            }
+            return value
+        }
+        // Runs `body` on a thread with 256 KiB of stack, half of what a Swift
+        // concurrency thread gets on Apple platforms.
+        func onSmallStack(_ body: @escaping @Sendable () -> String) async -> String {
+            await withCheckedContinuation { continuation in
+                let thread = Thread { continuation.resume(returning: body()) }
+                thread.stackSize = 256 << 10
+                thread.start()
+            }
+        }
+        @Sendable func outcome(_ value: Value) -> String {
+            do {
+                _ = try SwiftJSONValueBridge.json(from: value, limits: .offline)
+                return "converted"
+            } catch is SwiftJSONValueBridge.NestingTooDeep {
+                return "too deep"
+            } catch {
+                return "\(error)"
+            }
+        }
+        let deepest = min(SwiftJSONValueBridge.maximumDepth, Int(JSONLimits.offline[.maxDepth]))
+        let allowed = nested(deepest)
+        let refused = nested(SwiftJSONValueBridge.maximumDepth + 1)
+        #expect(await onSmallStack { outcome(allowed) } == "converted")
+        #expect(await onSmallStack { outcome(refused) } == "too deep")
+    }
+
+    @Test("Members are sorted by key and nested values keep their kind")
+    func conversion() throws {
+        let value: Value = ["b": [1, ["z": .null, "a": false]], "a": "text", "c": [:], "d": []]
+        let json = try SwiftJSONValueBridge.json(from: value, limits: .balanced)
+        let expected: JSON = .object(try JSONObject(members: [
+            JSONMember("a", value: .string("text")),
+            JSONMember("b", value: .array([
+                .number(JSONNumber(integer: 1)),
+                .object(try JSONObject(members: [JSONMember("a", value: .boolean(false)), JSONMember("z", value: .null)], limits: .balanced)),
+            ])),
+            JSONMember("c", value: .object(try JSONObject(members: [], limits: .balanced))),
+            JSONMember("d", value: .array([])),
+        ], limits: .balanced))
+        #expect(json == expected)
+    }
+
     @Test("Format is an annotation unless asserted")
     func formats() throws {
         let schema: Value = ["type": "string", "format": "date"]
@@ -130,4 +191,3 @@ struct SwiftJSONSchemaValidatorTests {
         await server.stop()
     }
 }
-#endif
