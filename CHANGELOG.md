@@ -8,6 +8,8 @@ version does.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
 ### Added
 
 - README: Swift Package Index badges, a section on how the package relates to
@@ -136,5 +138,6 @@ products' engines need Swift 6.4 and sit behind opt-in package traits.
 - Contributor, security and conduct policies; issue and pull request
   templates; release and repository-settings guides.
 
-[Unreleased]: https://github.com/ThorFuchs/Swift-MCP-Extensions/compare/0.1.0...HEAD
+[Unreleased]: https://github.com/ThorFuchs/Swift-MCP-Extensions/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/ThorFuchs/Swift-MCP-Extensions/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/ThorFuchs/Swift-MCP-Extensions/releases/tag/0.1.0
