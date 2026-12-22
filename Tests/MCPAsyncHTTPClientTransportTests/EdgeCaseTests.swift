@@ -257,9 +257,16 @@ struct StreamEdgeCaseTests {
         let transport = AsyncHTTPClientTransport(
             endpoint: server.url, configuration: .init(terminatesSessionOnDisconnect: false))
         try await openSession(transport)
+        // Wait for the reply to take effect; a loaded machine can need longer than a fixed sleep.
+        let expectedSession = status == 404 ? nil : "s-1"
+        for _ in 0..<500 {
+            if server.requests.contains(where: { $0.method == "GET" }), await transport.sessionID == expectedSession { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        // Then leave time for a second GET, which must not come.
         try await Task.sleep(for: .milliseconds(300))
         #expect(server.requests.filter { $0.method == "GET" }.count == 1)
-        #expect(await transport.sessionID == (status == 404 ? nil : "s-1"))
+        #expect(await transport.sessionID == expectedSession)
         await transport.disconnect()
         try await server.shutdown()
     }
