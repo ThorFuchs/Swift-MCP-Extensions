@@ -107,7 +107,12 @@ enum MCPHummingbirdBridge {
     ///   - body: The request body.
     /// - Returns: The MCP request.
     static func request(_ request: Request, body: Data?) -> MCP.HTTPRequest {
-        let fields = request.headers.map { (name: $0.name.rawName, value: $0.value) }
+        var fields = request.headers.map { (name: $0.name.rawName, value: $0.value) }
+        // Swift HTTP Types carry `Host` as the request's authority, not as a header field.
+        // Without it, the SDK's `OriginValidator` would skip the host check.
+        if let authority = request.head.authority, request.headers[.init("Host")!] == nil {
+            fields.append((name: "Host", value: authority))
+        }
         return MCP.HTTPRequest(
             method: request.method.rawValue, headerFields: fields, body: body, path: request.uri.path)
     }

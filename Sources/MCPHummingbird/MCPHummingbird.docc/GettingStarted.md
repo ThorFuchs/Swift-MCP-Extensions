@@ -7,7 +7,7 @@ Add an MCP endpoint to a Hummingbird application.
 ### Add the dependency
 
 ```swift
-.package(url: "https://github.com/ThorFuchs/Swift-MCP-Extensions.git", from: "0.2.0"),
+.package(url: "https://github.com/ThorFuchs/Swift-MCP-Extensions.git", from: "0.2.1"),
 // ...
 .target(name: "MyServer", dependencies: [
     .product(name: "MCP", package: "swift-sdk"),

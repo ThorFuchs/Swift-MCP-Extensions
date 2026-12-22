@@ -8,6 +8,15 @@ version does.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-22
+
+### Security
+
+- `MCPHummingbird`: the endpoint now receives the request's `Host`. Before,
+  `OriginValidator` never saw it and skipped its host check, which protects
+  local servers against DNS rebinding. A request with a host that is not
+  allowed now gets `421`.
+
 ### Changed
 
 - `MCPSchemaValidation` also accepts Swift-JSON 2.x: the requirement is now
@@ -144,6 +153,7 @@ products' engines need Swift 6.4 and sit behind opt-in package traits.
 - Contributor, security and conduct policies; issue and pull request
   templates; release and repository-settings guides.
 
-[Unreleased]: https://github.com/ThorFuchs/Swift-MCP-Extensions/compare/0.2.0...HEAD
+[Unreleased]: https://github.com/ThorFuchs/Swift-MCP-Extensions/compare/0.2.1...HEAD
+[0.2.1]: https://github.com/ThorFuchs/Swift-MCP-Extensions/compare/0.2.0...0.2.1
 [0.2.0]: https://github.com/ThorFuchs/Swift-MCP-Extensions/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/ThorFuchs/Swift-MCP-Extensions/releases/tag/0.1.0
