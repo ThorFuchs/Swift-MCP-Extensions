@@ -55,6 +55,26 @@ jobs:
       - name: Package.resolved unchanged
         run: sha256sum -c /tmp/lock.sha256
 
+  swift-json-2:
+    # Package.resolved pins Swift-JSON 1.14; this job checks the other end of the range.
+    name: Swift-JSON 2, Swift ${{ matrix.swift }}
+    runs-on: ubuntu-24.04
+    container: swift:${{ matrix.swift }}-noble
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        swift: ["6.2.3", "6.4.4"]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Resolve Swift-JSON 2.0.1
+        run: |
+          swift package resolve  # a fresh checkout must be resolved before one package can be moved
+          swift package resolve Swift-JSON --version 2.0.1
+          grep -A6 '"swift-json"' Package.resolved | grep '"version" : "2.0.1"'
+      - name: Test schema validation
+        run: swift test --force-resolved-versions --filter MCPSchemaValidationTests
+
   macos:
     name: macOS, Xcode 26
     runs-on: macos-15

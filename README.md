@@ -178,7 +178,7 @@ The official SDK carries tool schemas as `Value` and does not check them
 against `inputSchema` and structured results against `outputSchema`, on the
 server and on the client. The engine is pluggable (`ToolSchemaValidator`). The
 package's `SwiftJSONSchemaValidator` is an offline Draft 2020-12 engine on
-[Swift-JSON](https://github.com/ThorFuchs/Swift-JSON) 1.14 or later.
+[Swift-JSON](https://github.com/ThorFuchs/Swift-JSON) 1.14 or later, including 2.x.
 
 On the server, register the tool through the validating `addTool`:
 

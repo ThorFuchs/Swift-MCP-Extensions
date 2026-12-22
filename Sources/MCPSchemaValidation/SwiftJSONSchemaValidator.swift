@@ -112,7 +112,7 @@ public struct SwiftJSONSchemaValidator: ToolSchemaValidator {
         // `#/$defs/x` against a URN to `urn://#/$defs/x`, which breaks local
         // `$ref`s there. The `.invalid` host is never fetched.
         let base = try JSONSchemaURI(Self.defaultBaseURI, limits: compileLimits)
-        let plan = try compiler.compileWithReport(raw, retrievalURI: base, registry: registry).result
+        let plan = try compiler.compileRaw(raw, retrievalURI: base, registry: registry)
         let validator = JSONSchemaValidator(options: .init(
             limits: validationLimits,
             formatAssertion: options.assertsFormats,
@@ -128,7 +128,7 @@ public struct SwiftJSONSchemaValidator: ToolSchemaValidator {
 
         func validate(_ instance: Value) throws -> SchemaValidationResult {
             let json = try SwiftJSONValueBridge.json(from: instance, limits: limits)
-            let result = try validator.validateWithReport(json, against: plan).result
+            let result = try validator.validate(json, against: plan)
             return SchemaValidationResult(
                 isValid: result.isValid,
                 issues: result.issues.map {

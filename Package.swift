@@ -9,7 +9,7 @@ import PackageDescription
 // re-exports official types.
 //
 // Swift 6.2 is the floor, as for the official SDK, and every product builds on
-// it, dependencies included (Swift-SQLite 1.7 and Swift-JSON 1.14 or later).
+// it, dependencies included (Swift-SQLite 1.7 and Swift-JSON 1.14 or 2.x).
 let package = Package(
     name: "swift-mcp-extensions",
     platforms: [.macOS(.v15), .iOS(.v18)],
@@ -25,7 +25,8 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", .upToNextMajor(from: "1.0.0")),
         .package(url: "https://github.com/ThorFuchs/Swift-SQLite.git", .upToNextMajor(from: "1.7.0")),
-        .package(url: "https://github.com/ThorFuchs/Swift-JSON.git", .upToNextMajor(from: "1.14.0")),
+        // 1.14 and 2.x both work, so a host can move to Swift-JSON 2 on its own schedule.
+        .package(url: "https://github.com/ThorFuchs/Swift-JSON.git", "1.14.0"..<"3.0.0"),
         .package(url: "https://github.com/hummingbird-project/hummingbird.git", .upToNextMajor(from: "2.29.0")),
         .package(url: "https://github.com/apple/swift-nio.git", .upToNextMajor(from: "2.105.2")),
         .package(url: "https://github.com/apple/swift-nio-ssl.git", .upToNextMajor(from: "2.39.1")),
