@@ -8,6 +8,12 @@ version does.
 
 ## [Unreleased]
 
+### Changed
+
+- `MCPSchemaValidation` also accepts Swift-JSON 2.x: the requirement is now
+  1.14.0 up to, but not including, 3.0.0. The public API is unchanged, and a
+  host that stays on Swift-JSON 1.14 needs no change.
+
 ## [0.2.0] - 2026-12-20
 
 ### Added
