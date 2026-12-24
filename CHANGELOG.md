@@ -8,6 +8,11 @@ version does.
 
 ## [Unreleased]
 
+### Changed
+
+- CI checks that the package accepts the newest release of every platform
+  package it depends on. No change to the library.
+
 ## [0.2.1] - 2026-12-22
 
 ### Security
