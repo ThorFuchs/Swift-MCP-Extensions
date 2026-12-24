@@ -1,0 +1,11 @@
+# The newest release of every platform package has to fit this one. Rules: https://github.com/ThorFuchs/github
+name: Release graph
+on:
+  pull_request:
+    paths: [Package.swift, VERSION, "**/RELEASE-NOTES-*.md", .github/workflows/release-graph.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release-graph:
+    uses: ThorFuchs/github/.github/workflows/release-graph.yml@main
