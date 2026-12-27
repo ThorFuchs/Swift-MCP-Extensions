@@ -8,6 +8,11 @@ version does.
 
 ## [Unreleased]
 
+### Added
+
+- A [documentation website](https://thorfuchs.github.io/Swift-MCP-Extensions/)
+  with an example, an overview of the add-ons and the API of every product.
+
 ### Changed
 
 - CI checks that the package accepts the newest release of every platform

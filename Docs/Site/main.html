@@ -1,0 +1,113 @@
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow">Swift 6.2 · macOS, iOS and Linux</p>
+      <h1 id="hero-title">Add what your MCP server still needs.</h1>
+      <p class="lead">Swift MCP Extensions are add-ons for the official <a href="https://github.com/modelcontextprotocol/swift-sdk">Swift MCP SDK</a>. They check tool calls, keep tasks after a restart, serve over HTTP and record traces. You take only the ones you need.</p>
+      <p class="actions">
+        <a class="button primary" href="#get-started">Get started</a>
+        <a class="button" href="#documentation">Documentation</a>
+      </p>
+      <dl class="release-facts" aria-label="Documented source">
+        <div><dt>Version</dt><dd>{{version_link}}</dd></div>
+        <div><dt>Commit</dt><dd><a href="{{repo_url}}/tree/{{sha}}"><code>{{sha_short}}</code></a></dd></div>
+        <div><dt>Licence</dt><dd><a href="{{repo_url}}/blob/{{sha}}/LICENSE">Apache 2.0</a></dd></div>
+      </dl>
+    </div>
+    <figure class="hero-art">
+      <svg viewBox="0 0 560 330" role="img" aria-label="Four add-ons connect to the official SDK: check calls, serve over HTTP, record traces and keep tasks.">
+        <path class="art-line" d="M280 88V130M280 194V236M170 162H204M356 162H390"/>
+        <rect class="art-fill" x="204" y="130" width="152" height="64" rx="12"/><text class="art-on" x="280" y="168" text-anchor="middle">Swift MCP SDK</text>
+        <rect class="art-box" x="196" y="36" width="168" height="52" rx="10"/><text x="280" y="68" text-anchor="middle">Check calls</text>
+        <rect class="art-box" x="10" y="136" width="160" height="52" rx="10"/><text x="90" y="168" text-anchor="middle">Serve HTTP</text>
+        <rect class="art-box" x="390" y="136" width="160" height="52" rx="10"/><text x="470" y="168" text-anchor="middle">Record traces</text>
+        <rect class="art-box" x="196" y="236" width="168" height="52" rx="10"/><text x="280" y="268" text-anchor="middle">Keep tasks</text>
+      </svg>
+    </figure>
+  </div>
+</section>
+
+<section class="band alt" id="get-started" aria-labelledby="start-title">
+  <div class="wrap">
+    <h2 id="start-title">Get started</h2>
+    <p class="section-lead">This example checks tool calls. The official SDK passes arguments on without comparing them with the schema of the tool.</p>
+    <div class="steps">
+      <div>
+        <h3>1. Add the package</h3>
+        {{code|install|Package.swift|.package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", from: "1.0.0"),
+.package(url: "{{repo_url}}.git", from: "{{version}}")
+
+// in your target
+.product(name: "MCP", package: "swift-sdk"),
+.product(name: "MCPSchemaValidation", package: "Swift-MCP-Extensions")}}
+        <h3>2. Register the tool with a check</h3>
+        <p>The first call matches the schema. The second one sends a number as the city, so your code never sees it. The model gets the reason and can correct its call.</p>
+        {{output|weather-out|Output with {{version}}|weather}}
+      </div>
+      {{file|weather-code|main.swift|Example/Sources/Weather/main.swift}}
+    </div>
+  </div>
+</section>
+
+<section class="band" id="products" aria-labelledby="products-title">
+  <div class="wrap">
+    <h2 id="products-title">Pick your add-ons</h2>
+    <p class="section-lead">Each one is its own product and brings only its own dependencies.</p>
+    <div class="table-wrap">
+    <table class="facts-table">
+      <thead><tr><th scope="col">You want to</th><th scope="col">Use</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Check calls</th><td><code>MCPSchemaValidation</code> compares arguments and results with the schema of the tool, on the server or on the client.</td></tr>
+        <tr><th scope="row">Keep tasks</th><td><code>MCPTaskStoreSQLite</code> saves tasks in SQLite. Tasks that were still running when the process stopped are marked as failed, so no client waits forever.</td></tr>
+        <tr><th scope="row">Serve over HTTP</th><td><code>MCPHTTPEndpoint</code> finds the right session for each request. <code>MCPHummingbird</code> connects it to Hummingbird 2, also with TLS.</td></tr>
+        <tr><th scope="row">Connect from Linux</th><td><code>MCPAsyncHTTPClientTransport</code> is an HTTP client on AsyncHTTPClient instead of URLSession.</td></tr>
+        <tr><th scope="row">See what happens</th><td><code>MCPObservability</code> records traces and metrics in the OpenTelemetry form. It never records arguments or results.</td></tr>
+        <tr><th scope="row">Stop cleanly</th><td><code>MCPServiceLifecycle</code> starts and stops a server together with your other services.</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="server" aria-labelledby="server-title">
+  <div class="wrap">
+    <h2 id="server-title">Put a server on the web</h2>
+    <p class="section-lead">One address serves clients with the new and with the older protocol versions.</p>
+    <div class="pair">
+      {{code|host|Server.swift|let endpoint = MCPHTTPEndpoint(
+    configuration: .init(originValidator: .localhost(port: 8080))) {
+    await makeServer()  // your configured MCP.Server
+}
+let router = Router(context: MCPRequestContext.self)
+router.addMCPEndpoint(endpoint)
+let app = Application(
+    router: router,
+    server: .mcpHTTP1(),
+    configuration: .init(address: .hostname("127.0.0.1", port: 8080)),
+    services: [MCPEndpointService(endpoint)])
+try await app.runService()}}
+      <div>
+        <p>The endpoint limits the number of sessions, closes idle ones and checks where a request comes from.</p>
+        <p>When you stop the server, open streams end first, so it doesn't wait for them.</p>
+        <p class="links"><a href="MCPHummingbird/documentation/mcphummingbird/gettingstarted/">Complete guide</a> · <a href="MCPHummingbird/documentation/mcphummingbird/hostingovertls/">Use TLS</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="documentation" aria-labelledby="docs-title">
+  <div class="wrap">
+    <h2 id="docs-title">Documentation</h2>
+    <p class="section-lead">Every product has its own guide and API reference.</p>
+    <ul class="modules">
+      <li><a class="name" href="MCPSchemaValidation/documentation/mcpschemavalidation/">MCPSchemaValidation</a><p>Check tool calls and results.</p></li>
+      <li><a class="name" href="MCPTaskStoreSQLite/documentation/mcptaskstoresqlite/">MCPTaskStoreSQLite</a><p>Tasks that survive a restart.</p></li>
+      <li><a class="name" href="MCPHTTPEndpoint/documentation/mcphttpendpoint/">MCPHTTPEndpoint</a><p>Sessions and routing, for any web framework.</p></li>
+      <li><a class="name" href="MCPHummingbird/documentation/mcphummingbird/">MCPHummingbird</a><p>Serve with Hummingbird 2.</p></li>
+      <li><a class="name" href="MCPAsyncHTTPClientTransport/documentation/mcpasynchttpclienttransport/">MCPAsyncHTTPClientTransport</a><p>An HTTP client for Linux services.</p></li>
+      <li><a class="name" href="MCPObservability/documentation/mcpobservability/">MCPObservability</a><p>Traces and metrics.</p></li>
+      <li><a class="name" href="MCPServiceLifecycle/documentation/mcpservicelifecycle/">MCPServiceLifecycle</a><p>Start, readiness and shutdown.</p></li>
+    </ul>
+    <p class="note">This is an independent package. It isn't part of the Model Context Protocol project. To read MCP servers like files, see <a href="https://github.com/ThorFuchs/Swift-MCPFS">Swift MCPFS</a>.</p>
+  </div>
+</section>

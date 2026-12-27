@@ -1,0 +1,69 @@
+name: Website
+# Builds the documentation website from Docs/Site and the newest stable release.
+# Pull requests keep it as the artifact "site-preview". main publishes it on GitHub Pages.
+# Template: https://github.com/ThorFuchs/github#documentation-websites
+
+on:
+  push:
+    branches: [main]
+    paths: ['Docs/Site/**', .github/workflows/website.yml]
+  pull_request:
+    paths: ['Docs/Site/**', .github/workflows/website.yml]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.event_name == 'release' && 'release' || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # GitHub Pages accepts deployments from main only, so a release starts a run there.
+  release:
+    name: Start for the release
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run website.yml --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
+  build:
+    name: Website
+    if: github.event_name != 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    container:
+      image: swift@sha256:31d14d727f4451f25e29bac9c42563a098c39ac66415e8bad970f48038e38aca
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # The release tags decide what is documented.
+      - run: apt-get update && apt-get install -y --no-install-recommends python3
+      - uses: ThorFuchs/github/docs-site@934f322cce3ce921aee87ae34a330b5df128a46b
+        with:
+          design: Docs/Site
+
+  publish:
+    name: Publish
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

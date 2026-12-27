@@ -9,6 +9,7 @@
 <!-- swift-banner:end -->
 
 [![Release](https://img.shields.io/github/v/release/ThorFuchs/Swift-MCP-Extensions)](https://github.com/ThorFuchs/Swift-MCP-Extensions/releases/latest)
+[![Documentation](https://img.shields.io/badge/documentation-website-9A461D)](https://thorfuchs.github.io/Swift-MCP-Extensions/)
 [![CI](https://github.com/ThorFuchs/Swift-MCP-Extensions/actions/workflows/ci.yml/badge.svg)](https://github.com/ThorFuchs/Swift-MCP-Extensions/actions/workflows/ci.yml)
 [![Official conformance](https://github.com/ThorFuchs/Swift-MCP-Extensions/actions/workflows/conformance.yml/badge.svg)](https://github.com/ThorFuchs/Swift-MCP-Extensions/actions/workflows/conformance.yml)
 [![Swift versions](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2FThorFuchs%2FSwift-MCP-Extensions%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/ThorFuchs/Swift-MCP-Extensions)
@@ -43,9 +44,10 @@ is retired in favour of the official one.
 | `MCPObservability` | `TransportWrapper` (OpenTelemetry MCP spans and metrics) | |
 | `MCPSchemaValidation` | `addTool` / `callTool`: tool input and output validation | |
 
-Every product has a DocC catalog with getting-started and behaviour guides,
-published on the [Swift Package Index](https://swiftpackageindex.com/ThorFuchs/Swift-MCP-Extensions) and built locally with
-`Scripts/docs.sh`. The Swift Package Index builds documentation without
+Every product has a DocC catalog with getting-started and behaviour guides.
+The [website](https://thorfuchs.github.io/Swift-MCP-Extensions/) shows them with the full API of every
+product, for the newest release. `Scripts/docs.sh` builds them locally. The
+[Swift Package Index](https://swiftpackageindex.com/ThorFuchs/Swift-MCP-Extensions) builds documentation without
 every product's full API. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Requirements
