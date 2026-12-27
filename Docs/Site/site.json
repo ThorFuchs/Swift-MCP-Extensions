@@ -1,0 +1,17 @@
+{
+  "repository": "Swift-MCP-Extensions",
+  "name": "MCP Extensions",
+  "title": "Swift MCP Extensions: add-ons for the Swift MCP SDK",
+  "description": "Add-ons for the official Swift MCP SDK: checked tool calls, durable tasks, HTTP hosting, a client for Linux, traces and clean shutdown.",
+  "family": "mcp",
+  "mark": "M12.500 12.500h7v7h-7zM16 12.500V6M16 19.500V26M12.500 16H6M19.500 16H26",
+  "nav": [["#get-started", "Get started"], ["#products", "Add-ons"], ["#server", "On a server"], ["#documentation", "Documentation"]],
+  "docs": {
+    "command": ["Scripts/docs.sh", "--all"],
+    "archives": ".build/docs",
+    "modules": ["MCPSchemaValidation", "MCPTaskStoreSQLite", "MCPHTTPEndpoint", "MCPHummingbird", "MCPAsyncHTTPClientTransport", "MCPObservability", "MCPServiceLifecycle"]
+  },
+  "outputs": {
+    "weather": ["swift", "run", "-q", "--package-path", "Docs/Site/Example", "Weather"]
+  }
+}
